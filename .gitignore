@@ -1,0 +1,11 @@
+*.parquet
+*.zip
+*.csv
+*.xlsx
+
+.ipynb_checkpoints/
+
+.env
+
+__pycache__/
+.DS_Store
