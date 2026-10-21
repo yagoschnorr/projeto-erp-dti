@@ -1,0 +1,1 @@
+GRANT ALL PRIVILEGES ON CATALOG estoque TO `equipe_projeto_erp_dti`;
