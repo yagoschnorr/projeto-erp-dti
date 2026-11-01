@@ -45,7 +45,7 @@ def criar_bronze(tabela: str, modulo: str):
             spark.readStream.format("cloudFiles")
             .option("cloudFiles.format", "parquet")
             .option("cloudFiles.useStrictGlobber", "true")
-            .option("pathGlobFilter", f"{tabela}.parquet")
+            .option("pathGlobFilter", "*.parquet")
             .option("rescuedDataColumn", "_rescued_data")
             .schema(CONTRATOS[tabela])
             .load(f"{RAIZ}/{modulo}/{tabela}/")
@@ -56,6 +56,7 @@ def criar_bronze(tabela: str, modulo: str):
                 F.regexp_extract(F.col("_metadata.file_path"), r"extracao=([0-9-]+)", 1).alias("_extracao"),
                 F.current_timestamp().alias("_ingerido_em"),
             )
+            .filter(F.col("_arquivo_origem").rlike(f"/{modulo}/{tabela}/[^/]+\\.parquet$"))
         )
 
 
