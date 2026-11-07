@@ -3,11 +3,12 @@ from pyspark.sql import Window
 from pyspark.sql import functions as F
 
 from utilities.referencias import CDS
-from utilities.transformacoes import COLUNAS_RASTREIO, chave_cidade, preparar, texto_pt
+from utilities.transformacoes import COLUNAS_RASTREIO, chave_cidade, preparar, texto_pt, valor_da_empresa
 
 CAT = spark.conf.get("projeto_erp.catalogo")
 FUSO_PADRAO = spark.conf.get("projeto_erp.fuso_padrao")
-PROPRIEDADES = {"camada": "silver", "dominio": "cadastros", "contem_pii": "nao"}
+EMPRESA = spark.conf.get("projeto_erp.empresa_id")
+PROPRIEDADES = {"camada": "silver", "dominio": "cadastros", "contem_pii": "nao", "delta.feature.timestampNTZ": "supported"}
 
 
 def controle():
@@ -161,5 +162,99 @@ def condicao_pagamento():
         texto_pt("name").alias("nome"),
         F.coalesce(texto_pt("note"), F.col("note")).alias("descricao"),
         F.col("active").alias("ativo"),
+        *COLUNAS_RASTREIO,
+    )
+
+
+@dp.materialized_view(name=f"{CAT}.silver.produto",
+                      comment="Produtos (variantes) com modelo, categoria, unidade, preço e custo. 1 linha por variante.",
+                      table_properties=PROPRIEDADES)
+@dp.expect_all_or_fail({
+    "nome_presente": "nome IS NOT NULL",
+    "categoria_presente": "categoria_id IS NOT NULL",
+    "modelo_presente": "modelo_id IS NOT NULL",
+})
+@dp.expect("tipo_conhecido", "tipo IN ('mercadoria', 'servico')")
+@dp.expect("codigo_unico", "NOT codigo_ambiguo")
+def produto():
+    c = controle()
+    variante = preparar(spark.read.table(f"{CAT}.bronze.product_product"), c)
+    modelo = preparar(spark.read.table(f"{CAT}.bronze.product_template"), c).select(
+        F.col("id").alias("_modelo_id"),
+        texto_pt("name").alias("_nome"),
+        F.col("categ_id").cast("bigint").alias("_categoria_id"),
+        F.col("type").alias("_tipo"),
+        F.col("is_storable").alias("_controla_estoque"),
+        F.col("uom_id").cast("bigint").alias("_unidade_id"),
+        F.col("x_studio_marca").alias("_marca"),
+        F.col("x_studio_validade_dias").alias("_validade_dias"),
+        F.col("list_price").alias("_preco_venda"),
+        F.col("sale_ok").alias("_pode_vender"),
+        F.col("purchase_ok").alias("_pode_comprar"),
+        F.col("active").alias("_modelo_ativo"),
+    )
+    categoria = spark.read.table(f"{CAT}.silver.categoria").select(
+        F.col("categoria_id").alias("_categoria_id"), F.col("nome").alias("categoria"), "secao",
+    )
+    unidade = spark.read.table(f"{CAT}.silver.unidade_medida").select(
+        F.col("unidade_id").alias("_unidade_id"), F.col("nome").alias("unidade"),
+    )
+    ativo = F.coalesce(F.col("active"), F.lit(False)) & F.coalesce(F.col("_modelo_ativo"), F.lit(False))
+    modelos_ativos_do_codigo = F.size(F.collect_set(F.when(ativo, F.col("_modelo_id"))).over(Window.partitionBy("default_code")))
+    return (
+        variante
+        .join(modelo, F.col("product_tmpl_id") == F.col("_modelo_id"), "left")
+        .join(categoria, "_categoria_id", "left")
+        .join(unidade, "_unidade_id", "left")
+        .select(
+            F.col("id").cast("bigint").alias("produto_id"),
+            F.col("_modelo_id").cast("bigint").alias("modelo_id"),
+            F.col("default_code").alias("codigo"),
+            F.col("barcode").alias("codigo_barras"),
+            F.col("_nome").alias("nome"),
+            F.col("_categoria_id").alias("categoria_id"),
+            "categoria",
+            "secao",
+            F.when(F.col("_tipo") == "consu", "mercadoria").when(F.col("_tipo") == "service", "servico")
+            .otherwise(F.col("_tipo")).alias("tipo"),
+            (F.col("_tipo") == "service").alias("eh_servico"),
+            F.col("_controla_estoque").alias("controla_estoque"),
+            F.col("_unidade_id").alias("unidade_id"),
+            "unidade",
+            F.col("_marca").alias("marca"),
+            F.col("_validade_dias").alias("validade_dias"),
+            F.col("_preco_venda").cast("decimal(18,2)").alias("preco_venda"),
+            valor_da_empresa("standard_price", EMPRESA).cast("decimal(18,4)").alias("custo"),
+            F.col("_pode_vender").alias("pode_vender"),
+            F.col("_pode_comprar").alias("pode_comprar"),
+            F.col("active").alias("variante_ativa"),
+            F.col("_modelo_ativo").alias("modelo_ativo"),
+            ativo.alias("ativo"),
+            (F.col("default_code").isNotNull() & (modelos_ativos_do_codigo > 1)).alias("codigo_ambiguo"),
+            F.col("create_date").alias("criado_em_utc"),
+            *COLUNAS_RASTREIO,
+        )
+    )
+
+
+@dp.materialized_view(name=f"{CAT}.silver.fornecedor_produto",
+                      comment="Fornecedores de cada modelo de produto, com preço, lote mínimo e prazo. 1 linha por fornecedor x modelo (product_supplierinfo).",
+                      table_properties=PROPRIEDADES)
+@dp.expect_all_or_fail({
+    "fornecedor_presente": "fornecedor_id IS NOT NULL",
+    "modelo_presente": "modelo_id IS NOT NULL",
+})
+def fornecedor_produto():
+    w = Window.partitionBy("product_tmpl_id").orderBy(F.col("sequence").asc_nulls_last(), F.col("id").asc())
+    return preparar(spark.read.table(f"{CAT}.bronze.product_supplierinfo"), controle()).select(
+        F.col("id").cast("bigint").alias("fornecedor_produto_id"),
+        F.col("partner_id").cast("bigint").alias("fornecedor_id"),
+        F.col("product_tmpl_id").cast("bigint").alias("modelo_id"),
+        F.col("product_code").alias("codigo_no_fornecedor"),
+        F.col("price").cast("decimal(18,4)").alias("preco_compra"),
+        F.col("min_qty").cast("decimal(18,3)").alias("lote_minimo"),
+        F.col("delay").alias("prazo_entrega_dias"),
+        F.col("sequence").alias("sequencia"),
+        (F.row_number().over(w) == 1).alias("eh_principal"),
         *COLUNAS_RASTREIO,
     )
