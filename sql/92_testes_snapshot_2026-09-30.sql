@@ -1,8 +1,12 @@
+USE CATALOG estoque;
+
+SELECT current_catalog() AS catalogo;
+
 CREATE OR REPLACE TEMPORARY VIEW snapshot_aplica AS
 SELECT extracao_mais_recente = '2026-09-30' AND data_referencia = DATE'2026-09-30' AS aplica,
        extracao_mais_recente,
        data_referencia
-FROM estoque.silver.parametros_execucao;
+FROM silver.parametros_execucao;
 
 SELECT CASE
          WHEN aplica THEN 'Snapshot de 2026-09-30 se aplica: conferindo os números desta entrega.'
@@ -74,75 +78,75 @@ WITH esperado(verificacao, esperado) AS (VALUES
   ('faturas com nf_repetida', 218)
 ),
 ref AS (
-  SELECT data_referencia FROM estoque.silver.parametros_execucao
+  SELECT data_referencia FROM silver.parametros_execucao
 ),
 atrasadas AS (
-  SELECT i.* FROM estoque.silver.item_compra i CROSS JOIN ref r
+  SELECT i.* FROM silver.item_compra i CROSS JOIN ref r
   WHERE i.qtd_pendente > 0 AND i.dia_previsto < r.data_referencia
 ),
 abertas AS (
-  SELECT * FROM estoque.silver.parcela_pagar WHERE NOT eh_rascunho AND saldo_aberto > 0
+  SELECT * FROM silver.parcela_pagar WHERE NOT eh_rascunho AND saldo_aberto > 0
 ),
 obtido AS (
-  SELECT 'linhas: extracao' AS verificacao, CAST(count(*) AS DECIMAL(18,2)) AS obtido FROM estoque.silver.extracao
-  UNION ALL SELECT 'linhas: parametros_execucao', count(*) FROM estoque.silver.parametros_execucao
-  UNION ALL SELECT 'linhas: municipio', count(*) FROM estoque.silver.municipio
-  UNION ALL SELECT 'linhas: uf', count(*) FROM estoque.silver.uf
-  UNION ALL SELECT 'linhas: unidade_medida', count(*) FROM estoque.silver.unidade_medida
-  UNION ALL SELECT 'linhas: categoria', count(*) FROM estoque.silver.categoria
-  UNION ALL SELECT 'linhas: cd', count(*) FROM estoque.silver.cd
-  UNION ALL SELECT 'linhas: local_estoque', count(*) FROM estoque.silver.local_estoque
-  UNION ALL SELECT 'linhas: tipo_operacao', count(*) FROM estoque.silver.tipo_operacao
-  UNION ALL SELECT 'linhas: condicao_pagamento', count(*) FROM estoque.silver.condicao_pagamento
-  UNION ALL SELECT 'linhas: produto', count(*) FROM estoque.silver.produto
-  UNION ALL SELECT 'linhas: fornecedor_produto', count(*) FROM estoque.silver.fornecedor_produto
-  UNION ALL SELECT 'linhas: parceiro', count(*) FROM estoque.silver.parceiro
-  UNION ALL SELECT 'linhas: mapa_cliente', count(*) FROM estoque.silver.mapa_cliente
-  UNION ALL SELECT 'linhas: cliente', count(*) FROM estoque.silver.cliente
-  UNION ALL SELECT 'linhas: fornecedor', count(*) FROM estoque.silver.fornecedor
-  UNION ALL SELECT 'linhas: usuario', count(*) FROM estoque.silver.usuario
-  UNION ALL SELECT 'linhas: ops.cidade_nao_reconhecida', count(*) FROM estoque.ops.cidade_nao_reconhecida
-  UNION ALL SELECT 'linhas: movimento_estoque', count(*) FROM estoque.silver.movimento_estoque
-  UNION ALL SELECT 'linhas: ops.quarentena_movimento_estoque', count(*) FROM estoque.ops.quarentena_movimento_estoque
-  UNION ALL SELECT 'linhas: razao_estoque', count(*) FROM estoque.silver.razao_estoque
-  UNION ALL SELECT 'linhas: saldo_estoque', count(*) FROM estoque.silver.saldo_estoque
-  UNION ALL SELECT 'linhas: regra_reposicao', count(*) FROM estoque.silver.regra_reposicao
-  UNION ALL SELECT 'linhas: pedido_venda', count(*) FROM estoque.silver.pedido_venda
-  UNION ALL SELECT 'linhas: item_venda', count(*) FROM estoque.silver.item_venda
-  UNION ALL SELECT 'linhas: pedido_compra', count(*) FROM estoque.silver.pedido_compra
-  UNION ALL SELECT 'linhas: item_compra', count(*) FROM estoque.silver.item_compra
-  UNION ALL SELECT 'linhas: recebimento_compra', count(*) FROM estoque.silver.recebimento_compra
-  UNION ALL SELECT 'linhas: titulo_pagar', count(*) FROM estoque.silver.titulo_pagar
-  UNION ALL SELECT 'linhas: parcela_pagar', count(*) FROM estoque.silver.parcela_pagar
-  UNION ALL SELECT 'linhas: pagamento', count(*) FROM estoque.silver.pagamento
-  UNION ALL SELECT 'quarentena: quantidade_negativa', count_if(motivo = 'quantidade_negativa') FROM estoque.ops.quarentena_movimento_estoque
-  UNION ALL SELECT 'quarentena: produto_nulo', count_if(motivo = 'produto_nulo') FROM estoque.ops.quarentena_movimento_estoque
-  UNION ALL SELECT 'quarentena: quantidade_demandada_negativa', count_if(motivo = 'quantidade_demandada_negativa') FROM estoque.ops.quarentena_movimento_estoque
-  UNION ALL SELECT 'movimento_estoque com data_corrigida', count_if(data_corrigida) FROM estoque.silver.movimento_estoque
-  UNION ALL SELECT 'movimento_estoque no fuso America/Santarem', count_if(fuso = 'America/Santarem') FROM estoque.silver.movimento_estoque
-  UNION ALL SELECT 'produto ativo e estocável', count_if(ativo AND controla_estoque) FROM estoque.silver.produto
-  UNION ALL SELECT 'produto com codigo_ambiguo', count_if(codigo_ambiguo) FROM estoque.silver.produto
-  UNION ALL SELECT 'cliente com qtd_cadastros = 2', count_if(qtd_cadastros = 2) FROM estoque.silver.cliente
-  UNION ALL SELECT 'parceiro com cidade_reconhecida', count_if(cidade_reconhecida) FROM estoque.silver.parceiro
-  UNION ALL SELECT 'municípios distintos dos parceiros', count(DISTINCT municipio_id) FROM estoque.silver.parceiro WHERE cidade_reconhecida
-  UNION ALL SELECT 'saldo_estoque: soma do reservado', sum(estoque_reservado) FROM estoque.silver.saldo_estoque
-  UNION ALL SELECT 'pedido_venda confirmado', count_if(eh_venda_confirmada) FROM estoque.silver.pedido_venda
-  UNION ALL SELECT 'pedido_venda com dia local diferente do dia UTC', count_if(dia_pedido <> to_date(data_pedido_utc)) FROM estoque.silver.pedido_venda
-  UNION ALL SELECT 'item_venda confirmado: bonificações', count_if(eh_venda_confirmada AND eh_bonificacao) FROM estoque.silver.item_venda
-  UNION ALL SELECT 'item_venda confirmado: serviços', count_if(eh_venda_confirmada AND eh_servico) FROM estoque.silver.item_venda
-  UNION ALL SELECT 'item_compra com qtd_pendente > 0: linhas', count_if(qtd_pendente > 0) FROM estoque.silver.item_compra
-  UNION ALL SELECT 'item_compra com qtd_pendente > 0: unidades', sum(qtd_pendente) FROM estoque.silver.item_compra
+  SELECT 'linhas: extracao' AS verificacao, CAST(count(*) AS DECIMAL(18,2)) AS obtido FROM silver.extracao
+  UNION ALL SELECT 'linhas: parametros_execucao', count(*) FROM silver.parametros_execucao
+  UNION ALL SELECT 'linhas: municipio', count(*) FROM silver.municipio
+  UNION ALL SELECT 'linhas: uf', count(*) FROM silver.uf
+  UNION ALL SELECT 'linhas: unidade_medida', count(*) FROM silver.unidade_medida
+  UNION ALL SELECT 'linhas: categoria', count(*) FROM silver.categoria
+  UNION ALL SELECT 'linhas: cd', count(*) FROM silver.cd
+  UNION ALL SELECT 'linhas: local_estoque', count(*) FROM silver.local_estoque
+  UNION ALL SELECT 'linhas: tipo_operacao', count(*) FROM silver.tipo_operacao
+  UNION ALL SELECT 'linhas: condicao_pagamento', count(*) FROM silver.condicao_pagamento
+  UNION ALL SELECT 'linhas: produto', count(*) FROM silver.produto
+  UNION ALL SELECT 'linhas: fornecedor_produto', count(*) FROM silver.fornecedor_produto
+  UNION ALL SELECT 'linhas: parceiro', count(*) FROM silver.parceiro
+  UNION ALL SELECT 'linhas: mapa_cliente', count(*) FROM silver.mapa_cliente
+  UNION ALL SELECT 'linhas: cliente', count(*) FROM silver.cliente
+  UNION ALL SELECT 'linhas: fornecedor', count(*) FROM silver.fornecedor
+  UNION ALL SELECT 'linhas: usuario', count(*) FROM silver.usuario
+  UNION ALL SELECT 'linhas: ops.cidade_nao_reconhecida', count(*) FROM ops.cidade_nao_reconhecida
+  UNION ALL SELECT 'linhas: movimento_estoque', count(*) FROM silver.movimento_estoque
+  UNION ALL SELECT 'linhas: ops.quarentena_movimento_estoque', count(*) FROM ops.quarentena_movimento_estoque
+  UNION ALL SELECT 'linhas: razao_estoque', count(*) FROM silver.razao_estoque
+  UNION ALL SELECT 'linhas: saldo_estoque', count(*) FROM silver.saldo_estoque
+  UNION ALL SELECT 'linhas: regra_reposicao', count(*) FROM silver.regra_reposicao
+  UNION ALL SELECT 'linhas: pedido_venda', count(*) FROM silver.pedido_venda
+  UNION ALL SELECT 'linhas: item_venda', count(*) FROM silver.item_venda
+  UNION ALL SELECT 'linhas: pedido_compra', count(*) FROM silver.pedido_compra
+  UNION ALL SELECT 'linhas: item_compra', count(*) FROM silver.item_compra
+  UNION ALL SELECT 'linhas: recebimento_compra', count(*) FROM silver.recebimento_compra
+  UNION ALL SELECT 'linhas: titulo_pagar', count(*) FROM silver.titulo_pagar
+  UNION ALL SELECT 'linhas: parcela_pagar', count(*) FROM silver.parcela_pagar
+  UNION ALL SELECT 'linhas: pagamento', count(*) FROM silver.pagamento
+  UNION ALL SELECT 'quarentena: quantidade_negativa', count_if(motivo = 'quantidade_negativa') FROM ops.quarentena_movimento_estoque
+  UNION ALL SELECT 'quarentena: produto_nulo', count_if(motivo = 'produto_nulo') FROM ops.quarentena_movimento_estoque
+  UNION ALL SELECT 'quarentena: quantidade_demandada_negativa', count_if(motivo = 'quantidade_demandada_negativa') FROM ops.quarentena_movimento_estoque
+  UNION ALL SELECT 'movimento_estoque com data_corrigida', count_if(data_corrigida) FROM silver.movimento_estoque
+  UNION ALL SELECT 'movimento_estoque no fuso America/Santarem', count_if(fuso = 'America/Santarem') FROM silver.movimento_estoque
+  UNION ALL SELECT 'produto ativo e estocável', count_if(ativo AND controla_estoque) FROM silver.produto
+  UNION ALL SELECT 'produto com codigo_ambiguo', count_if(codigo_ambiguo) FROM silver.produto
+  UNION ALL SELECT 'cliente com qtd_cadastros = 2', count_if(qtd_cadastros = 2) FROM silver.cliente
+  UNION ALL SELECT 'parceiro com cidade_reconhecida', count_if(cidade_reconhecida) FROM silver.parceiro
+  UNION ALL SELECT 'municípios distintos dos parceiros', count(DISTINCT municipio_id) FROM silver.parceiro WHERE cidade_reconhecida
+  UNION ALL SELECT 'saldo_estoque: soma do reservado', sum(estoque_reservado) FROM silver.saldo_estoque
+  UNION ALL SELECT 'pedido_venda confirmado', count_if(eh_venda_confirmada) FROM silver.pedido_venda
+  UNION ALL SELECT 'pedido_venda com dia local diferente do dia UTC', count_if(dia_pedido <> to_date(data_pedido_utc)) FROM silver.pedido_venda
+  UNION ALL SELECT 'item_venda confirmado: bonificações', count_if(eh_venda_confirmada AND eh_bonificacao) FROM silver.item_venda
+  UNION ALL SELECT 'item_venda confirmado: serviços', count_if(eh_venda_confirmada AND eh_servico) FROM silver.item_venda
+  UNION ALL SELECT 'item_compra com qtd_pendente > 0: linhas', count_if(qtd_pendente > 0) FROM silver.item_compra
+  UNION ALL SELECT 'item_compra com qtd_pendente > 0: unidades', sum(qtd_pendente) FROM silver.item_compra
   UNION ALL SELECT 'compras atrasadas: linhas', count(*) FROM atrasadas
   UNION ALL SELECT 'compras atrasadas: pedidos', count(DISTINCT pedido_compra_id) FROM atrasadas
   UNION ALL SELECT 'compras atrasadas: fornecedores', count(DISTINCT fornecedor_id) FROM atrasadas
   UNION ALL SELECT 'compras atrasadas: unidades', sum(qtd_pendente) FROM atrasadas
-  UNION ALL SELECT 'item_compra: soma do saldo cancelado', sum(qtd_saldo_cancelado) FROM estoque.silver.item_compra
+  UNION ALL SELECT 'item_compra: soma do saldo cancelado', sum(qtd_saldo_cancelado) FROM silver.item_compra
   UNION ALL SELECT 'parcelas em aberto (não rascunho): quantidade', count(*) FROM abertas
   UNION ALL SELECT 'parcelas em aberto (não rascunho): valor', sum(saldo_aberto) FROM abertas
   UNION ALL SELECT 'parcelas vencidas: quantidade', count(*) FROM abertas a CROSS JOIN ref r WHERE a.data_vencimento < r.data_referencia
   UNION ALL SELECT 'parcelas vencidas: valor', sum(a.saldo_aberto) FROM abertas a CROSS JOIN ref r WHERE a.data_vencimento < r.data_referencia
-  UNION ALL SELECT 'faturas em rascunho: valor', sum(valor_total) FROM estoque.silver.titulo_pagar WHERE eh_rascunho
-  UNION ALL SELECT 'faturas com nf_repetida', count_if(nf_repetida) FROM estoque.silver.titulo_pagar
+  UNION ALL SELECT 'faturas em rascunho: valor', sum(valor_total) FROM silver.titulo_pagar WHERE eh_rascunho
+  UNION ALL SELECT 'faturas com nf_repetida', count_if(nf_repetida) FROM silver.titulo_pagar
 )
 SELECT e.verificacao,
        CAST(e.esperado AS DECIMAL(18,2)) AS esperado,
