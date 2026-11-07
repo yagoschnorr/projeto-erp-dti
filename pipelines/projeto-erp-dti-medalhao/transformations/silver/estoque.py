@@ -30,6 +30,7 @@ def movimento_estoque_base():
 )
 @dp.expect_all_or_drop({
     "quantidade_nao_negativa": "quantidade >= 0",
+    "quantidade_demandada_nao_negativa": "quantidade_demandada >= 0",
     "produto_presente": "produto_id IS NOT NULL",
 })
 @dp.expect_all_or_fail({
@@ -122,10 +123,17 @@ def movimento_estoque():
 )
 def quarentena_movimento_estoque():
     negativa = F.col("quantity").cast("decimal(18,3)") < 0
+    sem_produto = F.col("product_id").isNull()
+    demanda_negativa = F.col("product_uom_qty").cast("decimal(18,3)") < 0
     return (
         spark.read.table("movimento_estoque_base")
-        .filter(negativa | F.col("product_id").isNull())
-        .withColumn("motivo", F.when(negativa, "quantidade_negativa").otherwise("produto_nulo"))
+        .filter(negativa | sem_produto | demanda_negativa)
+        .withColumn(
+            "motivo",
+            F.when(negativa, "quantidade_negativa")
+            .when(sem_produto, "produto_nulo")
+            .otherwise("quantidade_demandada_negativa"),
+        )
     )
 
 
