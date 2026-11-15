@@ -64,3 +64,18 @@ Uma linha por decisão, com o porquê. As etapas são as do plano da silver (`PL
 | 0 | Salt da pseudonimização numa tabela de uma linha, `ops.config_seguranca`, criada uma vez com `IF NOT EXISTS`; nunca no repositório. | Recriar mudaria todos os hashes. Detalhes em `docs/LGPD.md`. |
 | 13 | A equipe tem `ALL PRIVILEGES` nos catálogos (e lê o salt); consumidores (`consumidores_projeto_erp_dti`) têm só `USE CATALOG` e `SELECT` no schema `gold`. | O Unity Catalog não tem negação por tabela; para uma equipe pequena que mantém a pipeline, isso é aceitável. Num ambiente real o salt iria para um secret scope. |
 | 13 | Versão da lista do IBGE usada: 28/10/2026, com 5.571 municípios e 240 nomes que existem em mais de uma UF. | O plano citava 241 nomes, contados na cópia usada nos testes locais. |
+
+## Camada gold
+
+As etapas são as do plano da gold (`PLANO_GOLD.md`), com o prefixo G.
+
+| Etapa | Decisão | Por quê |
+| --- | --- | --- |
+| G0 | O calendário de referência vai de 2023 a 2026: 43 feriados (39 nacionais) e 64 eventos em 16 códigos. O plano previa até 2027. | Combinado com o grupo: os eventos de 2027 eram quase todos estimativa. O custo é que uma entrega com data de referência a partir de 03/12/2026 faz `calendario_cobre_horizonte` parar a pipeline até os JSON serem estendidos e publicados com nova `versao`. |
+| G0 | `conceicao_santarem` saiu do calendário. Fica só `cirio_santarem`. | O Círio de Santarém é o Círio de Nossa Senhora da Conceição (105ª edição em 26/11/2023); os dois eventos tinham a mesma data em 2024 a 2026 e contariam a mesma festa duas vezes na análise de Santarém. |
+| G0 | `confianca_data`: `confirmada` é data verificada em fonte (em evento de vários dias, `data_central` é o dia de abertura ou o início da programação); `aproximada` é marco analítico sem dia oficial (férias de julho); `a_confirmar` é data ainda não verificada. | O fator sazonal é semanal, então importa o dia cair na semana certa. A confiança aparece no painel junto do evento. |
+| G0 | Seguem `a_confirmar` 12 ocorrências: `expofac` 2023, 2025 e 2026; `expoama` 2023; `festejo_junino_maraba` 2023 a 2026; `saire` 2023; `cirio_santarem` 2024 a 2026. | Não houve fonte para essas datas. Eventos de CD só entram na análise por região, não no risco. |
+| G1 | `dim_calendario` termina no dia 31/12 do ano do último feriado publicado (31/12/2026) e tem 1.462 linhas por UF, não as 1.827 do plano. | O plano manda terminar em `max(silver.feriado.dia)`, que é 25/12; terminar no fim do ano evita uma última semana sem calendário. As 1.827 linhas só valiam com o calendário até 31/12/2027. |
+| G1 | `dim_calendario` tem duas colunas além das do plano: `ultimo_dia_do_calendario` e `uf_tem_feriado_estadual`. | Uma expectation avalia a linha e não aceita agregação. As duas colunas deixam `calendario_cobre_horizonte` e `uf_com_feriados_estaduais` serem checadas linha a linha. |
+| G1 | `custo` e `preco_compra` ficam em `decimal(18,4)` na `dim_produto`, como na silver, e `prazo_prometido_medio_dias` em `decimal(9,2)`. | O plano manda valores em `decimal(18,2)`, mas preço unitário perde precisão com 2 casas e vira erro ao multiplicar por quantidade. |
+| G1 | Em `dim_evento_regional`, evento nacional ou de UF só gera linha para UFs que têm CD; evento de CD só gera linha se a sigla existe em `silver.cd`. | O alvo da análise é onde a empresa opera. Um CD novo passa a receber os eventos nacionais e os da sua UF sem mudar código. |
