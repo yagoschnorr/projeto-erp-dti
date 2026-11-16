@@ -48,6 +48,10 @@ WITH esperado(verificacao, esperado) AS (VALUES
   ('linhas: titulo_pagar', 93039),
   ('linhas: parcela_pagar', 133386),
   ('linhas: pagamento', 134383),
+  ('linhas: feriado', 43),
+  ('linhas: evento_regional', 64),
+  ('feriado: nacionais', 39),
+  ('evento_regional: com data a confirmar', 12),
   ('quarentena: quantidade_negativa', 71),
   ('quarentena: produto_nulo', 90),
   ('quarentena: quantidade_demandada_negativa', 4),
@@ -119,6 +123,10 @@ obtido AS (
   UNION ALL SELECT 'linhas: titulo_pagar', count(*) FROM silver.titulo_pagar
   UNION ALL SELECT 'linhas: parcela_pagar', count(*) FROM silver.parcela_pagar
   UNION ALL SELECT 'linhas: pagamento', count(*) FROM silver.pagamento
+  UNION ALL SELECT 'linhas: feriado', count(*) FROM silver.feriado
+  UNION ALL SELECT 'linhas: evento_regional', count(*) FROM silver.evento_regional
+  UNION ALL SELECT 'feriado: nacionais', count_if(uf IS NULL) FROM silver.feriado
+  UNION ALL SELECT 'evento_regional: com data a confirmar', count_if(confianca_data = 'a_confirmar') FROM silver.evento_regional
   UNION ALL SELECT 'quarentena: quantidade_negativa', count_if(motivo = 'quantidade_negativa') FROM ops.quarentena_movimento_estoque
   UNION ALL SELECT 'quarentena: produto_nulo', count_if(motivo = 'produto_nulo') FROM ops.quarentena_movimento_estoque
   UNION ALL SELECT 'quarentena: quantidade_demandada_negativa', count_if(motivo = 'quantidade_demandada_negativa') FROM ops.quarentena_movimento_estoque

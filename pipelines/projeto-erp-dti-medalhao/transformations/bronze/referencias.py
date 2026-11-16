@@ -6,6 +6,11 @@ CAT = spark.conf.get("projeto_erp.catalogo")
 CONTRATO_MANIFESTO = "data_corte STRING, tipo STRING, observacao STRING"
 
 _UF = "STRUCT<id: BIGINT, sigla: STRING, nome: STRING, regiao: STRUCT<id: BIGINT, sigla: STRING, nome: STRING>>"
+CONTRATO_FERIADO = "data STRING, nome STRING, uf STRING"
+CONTRATO_EVENTO = (
+    "evento_codigo STRING, nome STRING, tipo STRING, abrangencia STRING, uf STRING, cd_sigla STRING, "
+    "ano INT, data_central STRING, confianca_data STRING, fonte STRING"
+)
 CONTRATO_IBGE = (
     "id BIGINT, nome STRING, "
     f"microrregiao STRUCT<id: BIGINT, nome: STRING, mesorregiao: STRUCT<id: BIGINT, nome: STRING, UF: {_UF}>>, "
@@ -53,5 +58,32 @@ def manifesto_extracao():
 @dp.expect("schema_conforme", "_rescued_data IS NULL")
 def ibge_municipio():
     return _ler_json(f"/Volumes/{CAT}/bronze/referencias/ibge_municipios/", "*.json", CONTRATO_IBGE).withColumn(
+        "_versao", F.regexp_extract(F.col("_arquivo_origem"), r"versao=([0-9-]+)", 1)
+    )
+
+
+@dp.table(
+    name=f"{CAT}.bronze.feriado",
+    comment="Feriados nacionais e estaduais, como publicados em referencias/calendario/feriados.json. Uma pasta por versão.",
+    table_properties={"camada": "bronze", "dominio": "referencia"},
+)
+@dp.expect_or_fail("data_presente", "data IS NOT NULL")
+@dp.expect("schema_conforme", "_rescued_data IS NULL")
+def feriado():
+    return _ler_json(f"/Volumes/{CAT}/bronze/referencias/calendario/", "feriados.json", CONTRATO_FERIADO).withColumn(
+        "_versao", F.regexp_extract(F.col("_arquivo_origem"), r"versao=([0-9-]+)", 1)
+    )
+
+
+@dp.table(
+    name=f"{CAT}.bronze.evento_regional",
+    comment="Eventos regionais e nacionais (religiosos, sazonais, locais), uma linha por ocorrência, como publicados em referencias/calendario/eventos.json. Uma pasta por versão.",
+    table_properties={"camada": "bronze", "dominio": "referencia"},
+)
+@dp.expect_or_fail("evento_codigo_presente", "evento_codigo IS NOT NULL")
+@dp.expect_or_fail("data_central_presente", "data_central IS NOT NULL")
+@dp.expect("schema_conforme", "_rescued_data IS NULL")
+def evento_regional():
+    return _ler_json(f"/Volumes/{CAT}/bronze/referencias/calendario/", "eventos.json", CONTRATO_EVENTO).withColumn(
         "_versao", F.regexp_extract(F.col("_arquivo_origem"), r"versao=([0-9-]+)", 1)
     )

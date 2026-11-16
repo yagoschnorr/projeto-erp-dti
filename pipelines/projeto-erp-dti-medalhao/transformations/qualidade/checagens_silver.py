@@ -42,6 +42,8 @@ CHAVES = {
     "titulo_pagar": ["titulo_id"],
     "parcela_pagar": ["parcela_id"],
     "pagamento": ["pagamento_id"],
+    "feriado": ["dia", "uf"],
+    "evento_regional": ["evento_codigo", "ano"],
 }
 
 RELACOES = [

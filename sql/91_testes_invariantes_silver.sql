@@ -46,6 +46,8 @@ t AS (
   UNION ALL SELECT 'titulo_pagar', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM silver.titulo_pagar
   UNION ALL SELECT 'parcela_pagar', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM silver.parcela_pagar
   UNION ALL SELECT 'pagamento', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM silver.pagamento
+  UNION ALL SELECT 'feriado', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM silver.feriado
+  UNION ALL SELECT 'evento_regional', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM silver.evento_regional
 )
 SELECT current_timestamp(), p.extracao_mais_recente, p.data_referencia, t.tabela, t.linhas, coalesce(t.impressao, 0)
 FROM t CROSS JOIN p;
