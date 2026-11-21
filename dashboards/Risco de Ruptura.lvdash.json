@@ -1,0 +1,2272 @@
+{
+  "datasets": [
+    {
+      "name": "saude_dados",
+      "displayName": "Saúde dos dados",
+      "queryLines": [
+        "SELECT\n",
+        "  grupo,\n",
+        "  checagem,\n",
+        "  checados,\n",
+        "  problemas,\n",
+        "  status\n",
+        "FROM\n",
+        "  estoque.gold.saude_dados\n",
+        "ORDER BY\n",
+        "  CASE status\n",
+        "    WHEN 'falha' THEN 1\n",
+        "    WHEN 'atencao' THEN 2\n",
+        "    WHEN 'registrado' THEN 3\n",
+        "    WHEN 'ok' THEN 4\n",
+        "    ELSE 5\n",
+        "  END"
+      ],
+      "columns": [
+        {
+          "displayName": "Falhas",
+          "expression": "COUNT_IF(status = 'falha')"
+        },
+        {
+          "displayName": "Atenção",
+          "expression": "COUNT_IF(status = 'atencao')"
+        },
+        {
+          "displayName": "Registrados",
+          "expression": "COUNT_IF(status = 'registrado')"
+        },
+        {
+          "displayName": "OK",
+          "expression": "COUNT_IF(status = 'ok')"
+        },
+        {
+          "displayName": "Max dias sem venda fim série",
+          "expression": "MAX(CASE WHEN checagem = 'vendas: dias sem venda no fim da série' THEN problemas ELSE NULL END)"
+        }
+      ]
+    },
+    {
+      "name": "risco_ruptura",
+      "displayName": "Risco de ruptura",
+      "queryLines": [
+        "SELECT\n",
+        "  data_referencia,\n",
+        "  codigo,\n",
+        "  produto,\n",
+        "  CONCAT(codigo, ' - ', produto) AS produto_codigo,\n",
+        "  categoria,\n",
+        "  cd_sigla,\n",
+        "  uf,\n",
+        "  fornecedor_principal,\n",
+        "  classe_risco,\n",
+        "  motivo_risco,\n",
+        "  evento_no_horizonte,\n",
+        "  data_evento_horizonte,\n",
+        "  valor_em_risco,\n",
+        "  estoque_disponivel,\n",
+        "  cobertura_dias,\n",
+        "  data_prevista_ruptura,\n",
+        "  dias_ate_ruptura,\n",
+        "  proxima_chegada_data,\n",
+        "  proxima_chegada_qtd\n",
+        "FROM\n",
+        "  estoque.gold.risco_ruptura\n",
+        "WHERE\n",
+        "  classe_risco <> 'SEM GIRO'\n",
+        "ORDER BY\n",
+        "  CASE classe_risco\n",
+        "    WHEN 'CRÍTICO' THEN 1\n",
+        "    WHEN 'ALTO' THEN 2\n",
+        "    WHEN 'MÉDIO' THEN 3\n",
+        "    WHEN 'BAIXO' THEN 4\n",
+        "    ELSE 5\n",
+        "  END,\n",
+        "  dias_ate_ruptura ASC NULLS LAST,\n",
+        "  produto_codigo ASC"
+      ],
+      "columns": [
+        {
+          "displayName": "Itens críticos",
+          "description": "",
+          "expression": "COUNT_IF(classe_risco = 'CRÍTICO')"
+        },
+        {
+          "displayName": "Itens altos",
+          "description": "",
+          "expression": "COUNT_IF(classe_risco = 'ALTO')"
+        },
+        {
+          "displayName": "Itens médios",
+          "description": "",
+          "expression": "COUNT_IF(classe_risco = 'MÉDIO')"
+        },
+        {
+          "displayName": "Itens baixos",
+          "description": "",
+          "expression": "COUNT_IF(classe_risco = 'BAIXO')"
+        }
+      ]
+    },
+    {
+      "name": "kpi_fornecedor",
+      "displayName": "KPI por fornecedor",
+      "queryLines": [
+        "SELECT\n",
+        "  fornecedor,\n",
+        "  uf,\n",
+        "  linhas_abertas,\n",
+        "  linhas_atrasadas,\n",
+        "  pct_no_prazo,\n",
+        "  atraso_mediano_dias,\n",
+        "  lead_time_p50_dias,\n",
+        "  lead_time_p90_dias,\n",
+        "  prazo_prometido_medio_dias,\n",
+        "  saldo_vencido,\n",
+        "  sem_historico\n",
+        "FROM\n",
+        "  estoque.gold.kpi_fornecedor\n",
+        "ORDER BY\n",
+        "  linhas_atrasadas DESC,\n",
+        "  saldo_vencido DESC"
+      ]
+    },
+    {
+      "name": "contas_pagar",
+      "displayName": "Contas a pagar por aging",
+      "config": {
+        "source": "estoque.gold.fato_contas_pagar",
+        "measures": [
+          {
+            "name": "saldo_aberto",
+            "expr": "SUM(saldo_aberto)"
+          }
+        ],
+        "filter": "saldo_aberto > 0",
+        "version": "1.1",
+        "comment": "Saldo aberto de contas a pagar por faixa de aging (apenas parcelas com saldo aberto).",
+        "dimensions": [
+          {
+            "name": "faixa_aging",
+            "expr": "faixa_aging"
+          },
+          {
+            "name": "faixa_aging_ordem",
+            "expr": "CASE faixa_aging WHEN 'a_vencer' THEN 1 WHEN '1-30' THEN 2 WHEN '31-60' THEN 3 WHEN '61-90' THEN 4 WHEN '90+' THEN 5 ELSE 6 END"
+          }
+        ]
+      }
+    },
+    {
+      "name": "eventos_horizonte",
+      "displayName": "Eventos no horizonte",
+      "queryLines": [
+        "SELECT\n",
+        "  uf,\n",
+        "  evento_no_horizonte,\n",
+        "  data_evento_horizonte,\n",
+        "  classe_risco,\n",
+        "  fator_pico_horizonte\n",
+        "FROM\n",
+        "  estoque.gold.risco_ruptura\n",
+        "WHERE\n",
+        "  classe_risco <> 'SEM GIRO'\n",
+        "  AND evento_no_horizonte IS NOT NULL\n",
+        "ORDER BY\n",
+        "  data_evento_horizonte ASC"
+      ],
+      "columns": [
+        {
+          "displayName": "Críticos",
+          "expression": "COUNT_IF(classe_risco = 'CRÍTICO')"
+        },
+        {
+          "displayName": "Altos",
+          "expression": "COUNT_IF(classe_risco = 'ALTO')"
+        }
+      ]
+    },
+    {
+      "name": "top10_fornecedores",
+      "displayName": "Top 10 fornecedores por atraso",
+      "config": {
+        "source": "SELECT\n  fornecedor,\n  linhas_atrasadas\nFROM\n  estoque.gold.kpi_fornecedor\nORDER BY\n  linhas_atrasadas DESC,\n  saldo_vencido DESC\nLIMIT 10\n",
+        "measures": [
+          {
+            "name": "linhas_atrasadas",
+            "expr": "SUM(linhas_atrasadas)"
+          }
+        ],
+        "version": "1.1",
+        "comment": "Top 10 fornecedores com mais linhas de compra atrasadas.",
+        "dimensions": [
+          {
+            "name": "fornecedor",
+            "expr": "fornecedor"
+          }
+        ]
+      }
+    }
+  ],
+  "pages": [
+    {
+      "name": "aa784a73",
+      "displayName": "Visão geral",
+      "layout": [
+        {
+          "widget": {
+            "name": "counter_data_referencia",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "risco_ruptura",
+                  "fields": [
+                    {
+                      "name": "max(data_referencia)",
+                      "expression": "MAX(`data_referencia`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Data de referência",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "max(data_referencia)",
+                  "rowNumber": 0,
+                  "format": {
+                    "date": "locale-number-month-full-year",
+                    "type": "date"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_valor_risco",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "risco_ruptura",
+                  "fields": [
+                    {
+                      "name": "sum(valor_em_risco)",
+                      "expression": "SUM(`valor_em_risco`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Valor em risco",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(valor_em_risco)",
+                  "format": {
+                    "abbreviation": "none",
+                    "currencyCode": "BRL",
+                    "type": "number-currency",
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "exact"
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 10,
+            "y": 0,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_classe",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "risco_ruptura",
+                  "fields": [
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "count(classe_risco)",
+                      "expression": "COUNT(`classe_risco`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Itens por classe de risco",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "classe_risco",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "custom-order",
+                      "orderedValues": [
+                        "CRÍTICO",
+                        "ALTO",
+                        "MÉDIO",
+                        "BAIXO"
+                      ]
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "count(classe_risco)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "classe_risco",
+                  "legend": {
+                    "hide": true
+                  },
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "color": "#D32F2F",
+                        "value": "CRÍTICO"
+                      },
+                      {
+                        "color": "#F57C00",
+                        "value": "ALTO"
+                      },
+                      {
+                        "color": "#FBC02D",
+                        "value": "MÉDIO"
+                      },
+                      {
+                        "color": "#388E3C",
+                        "value": "BAIXO"
+                      }
+                    ]
+                  }
+                },
+                "label": {
+                  "display": {
+                    "type": "all"
+                  },
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 6,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_categoria",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "risco_ruptura",
+                  "fields": [
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "sum(valor_em_risco)",
+                      "expression": "SUM(`valor_em_risco`)"
+                    },
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    }
+                  ],
+                  "cubeGroupingSets": {
+                    "sets": [
+                      {
+                        "fieldNames": [
+                          "classe_risco"
+                        ]
+                      },
+                      {
+                        "fieldNames": [
+                          "categoria"
+                        ]
+                      }
+                    ]
+                  },
+                  "disaggregated": false,
+                  "orders": [
+                    {
+                      "direction": "DESC",
+                      "expression": "SUM(`valor_em_risco`)"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Valor em risco por categoria",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "mark": {
+                "layout": "stack"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(valor_em_risco)",
+                  "format": {
+                    "abbreviation": "none",
+                    "currencyCode": "BRL",
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "exact"
+                    },
+                    "type": "number-currency"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "categoria",
+                  "format": {
+                    "abbreviation": "none",
+                    "currencyCode": "BRL",
+                    "type": "number-currency",
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "exact"
+                    }
+                  },
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "measure-reversed",
+                      "measure": {
+                        "fieldName": "sum(valor_em_risco)"
+                      }
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "classe_risco",
+                  "legend": {
+                    "position": "bottom"
+                  },
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "color": "#D32F2F",
+                        "value": "CRÍTICO"
+                      },
+                      {
+                        "color": "#F57C00",
+                        "value": "ALTO"
+                      },
+                      {
+                        "color": "#FBC02D",
+                        "value": "MÉDIO"
+                      },
+                      {
+                        "color": "#388E3C",
+                        "value": "BAIXO"
+                      }
+                    ]
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 3,
+            "width": 6,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "table_eventos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "eventos_horizonte",
+                  "fields": [
+                    {
+                      "name": "uf",
+                      "expression": "`uf`"
+                    },
+                    {
+                      "name": "evento_no_horizonte",
+                      "expression": "`evento_no_horizonte`"
+                    },
+                    {
+                      "name": "data_evento_horizonte",
+                      "expression": "`data_evento_horizonte`"
+                    },
+                    {
+                      "name": "measure(Críticos)",
+                      "expression": "MEASURE(`Críticos`)"
+                    },
+                    {
+                      "name": "measure(Altos)",
+                      "expression": "MEASURE(`Altos`)"
+                    },
+                    {
+                      "name": "max(fator_pico_horizonte)",
+                      "expression": "MAX(`fator_pico_horizonte`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {},
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "uf",
+                    "displayName": "UF"
+                  },
+                  {
+                    "fieldName": "evento_no_horizonte",
+                    "displayName": "Evento"
+                  },
+                  {
+                    "fieldName": "data_evento_horizonte",
+                    "format": {
+                      "date": "locale-number-month-full-year",
+                      "type": "date"
+                    },
+                    "displayName": "Data do evento"
+                  },
+                  {
+                    "fieldName": "measure(Críticos)",
+                    "displayName": "Críticos"
+                  },
+                  {
+                    "fieldName": "measure(Altos)",
+                    "displayName": "Altos"
+                  },
+                  {
+                    "fieldName": "max(fator_pico_horizonte)",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 2,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "Fator de pico"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 12,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_critico",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "risco_ruptura",
+                  "fields": [
+                    {
+                      "name": "measure(Itens críticos)",
+                      "expression": "MEASURE(`Itens críticos`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "CRÍTICO"
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Itens críticos)",
+                  "style": {
+                    "foreground": "#D32F2F"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 0,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_alto",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "risco_ruptura",
+                  "fields": [
+                    {
+                      "name": "measure(Itens altos)",
+                      "expression": "MEASURE(`Itens altos`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "ALTO"
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Itens altos)",
+                  "style": {
+                    "foreground": "#F57C00"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_medio",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "risco_ruptura",
+                  "fields": [
+                    {
+                      "name": "measure(Itens médios)",
+                      "expression": "MEASURE(`Itens médios`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "MÉDIO"
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Itens médios)",
+                  "style": {
+                    "foreground": "#FBC02D"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_baixo",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "risco_ruptura",
+                  "fields": [
+                    {
+                      "name": "measure(Itens baixos)",
+                      "expression": "MEASURE(`Itens baixos`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "BAIXO"
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Itens baixos)",
+                  "style": {
+                    "foreground": "#388E3C"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 0,
+            "width": 2,
+            "height": 3
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "ranking",
+      "displayName": "Ranking",
+      "layout": [
+        {
+          "widget": {
+            "name": "tabela_ranking",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "risco_ruptura",
+                  "fields": [
+                    {
+                      "name": "produto_codigo",
+                      "expression": "`produto_codigo`"
+                    },
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    },
+                    {
+                      "name": "fornecedor_principal",
+                      "expression": "`fornecedor_principal`"
+                    },
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "estoque_disponivel",
+                      "expression": "`estoque_disponivel`"
+                    },
+                    {
+                      "name": "cobertura_dias",
+                      "expression": "`cobertura_dias`"
+                    },
+                    {
+                      "name": "data_prevista_ruptura",
+                      "expression": "`data_prevista_ruptura`"
+                    },
+                    {
+                      "name": "dias_ate_ruptura",
+                      "expression": "`dias_ate_ruptura`"
+                    },
+                    {
+                      "name": "proxima_chegada_data",
+                      "expression": "`proxima_chegada_data`"
+                    },
+                    {
+                      "name": "proxima_chegada_qtd",
+                      "expression": "`proxima_chegada_qtd`"
+                    },
+                    {
+                      "name": "valor_em_risco",
+                      "expression": "`valor_em_risco`"
+                    },
+                    {
+                      "name": "motivo_risco",
+                      "expression": "`motivo_risco`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Ranking de risco de ruptura",
+                  "fields": []
+                }
+              },
+              "rowsPerPage": 25,
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "produto_codigo",
+                    "useForSearch": true,
+                    "displayName": "Produto"
+                  },
+                  {
+                    "fieldName": "categoria",
+                    "displayName": "Categoria"
+                  },
+                  {
+                    "fieldName": "fornecedor_principal",
+                    "displayName": "Fornecedor"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "displayName": "CD"
+                  },
+                  {
+                    "fieldName": "classe_risco",
+                    "displayName": "Classe",
+                    "style": {
+                      "rules": [
+                        {
+                          "backgroundColor": "#D32F2F",
+                          "condition": {
+                            "operand": {
+                              "type": "data-value",
+                              "value": "CRÍTICO"
+                            },
+                            "operator": "="
+                          },
+                          "foreground": "#FFFFFF",
+                          "fontWeight": 600
+                        },
+                        {
+                          "backgroundColor": "#F57C00",
+                          "condition": {
+                            "operand": {
+                              "type": "data-value",
+                              "value": "ALTO"
+                            },
+                            "operator": "="
+                          },
+                          "foreground": "#FFFFFF",
+                          "fontWeight": 600
+                        },
+                        {
+                          "backgroundColor": "#FBC02D",
+                          "condition": {
+                            "operand": {
+                              "type": "data-value",
+                              "value": "MÉDIO"
+                            },
+                            "operator": "="
+                          },
+                          "foreground": "#000000",
+                          "fontWeight": 600
+                        },
+                        {
+                          "backgroundColor": "#388E3C",
+                          "condition": {
+                            "operand": {
+                              "type": "data-value",
+                              "value": "BAIXO"
+                            },
+                            "operator": "="
+                          },
+                          "foreground": "#FFFFFF",
+                          "fontWeight": 600
+                        }
+                      ],
+                      "type": "basic"
+                    }
+                  },
+                  {
+                    "fieldName": "estoque_disponivel",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 0,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "Disponível"
+                  },
+                  {
+                    "fieldName": "cobertura_dias",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 1,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "Cobertura (dias)"
+                  },
+                  {
+                    "fieldName": "data_prevista_ruptura",
+                    "format": {
+                      "date": "locale-number-month-full-year",
+                      "type": "date"
+                    },
+                    "displayName": "Ruptura prevista"
+                  },
+                  {
+                    "fieldName": "dias_ate_ruptura",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 0,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "Dias até a ruptura"
+                  },
+                  {
+                    "fieldName": "proxima_chegada_data",
+                    "format": {
+                      "date": "locale-number-month-full-year",
+                      "type": "date"
+                    },
+                    "displayName": "Próxima chegada"
+                  },
+                  {
+                    "fieldName": "proxima_chegada_qtd",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 0,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "Qtd. a chegar"
+                  },
+                  {
+                    "fieldName": "valor_em_risco",
+                    "format": {
+                      "abbreviation": "none",
+                      "currencyCode": "BRL",
+                      "decimalPlaces": {
+                        "places": 0,
+                        "type": "exact"
+                      },
+                      "type": "number-currency"
+                    },
+                    "displayName": "Valor em risco"
+                  },
+                  {
+                    "fieldName": "motivo_risco",
+                    "columnWidth": 360,
+                    "displayName": "Motivo"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 12
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "fornecedores",
+      "displayName": "Fornecedores",
+      "layout": [
+        {
+          "widget": {
+            "name": "tabela_kpi_fornecedor",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpi_fornecedor",
+                  "fields": [
+                    {
+                      "name": "fornecedor",
+                      "expression": "`fornecedor`"
+                    },
+                    {
+                      "name": "uf",
+                      "expression": "`uf`"
+                    },
+                    {
+                      "name": "linhas_abertas",
+                      "expression": "`linhas_abertas`"
+                    },
+                    {
+                      "name": "linhas_atrasadas",
+                      "expression": "`linhas_atrasadas`"
+                    },
+                    {
+                      "name": "pct_no_prazo",
+                      "expression": "`pct_no_prazo`"
+                    },
+                    {
+                      "name": "atraso_mediano_dias",
+                      "expression": "`atraso_mediano_dias`"
+                    },
+                    {
+                      "name": "lead_time_p50_dias",
+                      "expression": "`lead_time_p50_dias`"
+                    },
+                    {
+                      "name": "lead_time_p90_dias",
+                      "expression": "`lead_time_p90_dias`"
+                    },
+                    {
+                      "name": "prazo_prometido_medio_dias",
+                      "expression": "`prazo_prometido_medio_dias`"
+                    },
+                    {
+                      "name": "saldo_vencido",
+                      "expression": "`saldo_vencido`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Desempenho dos fornecedores"
+              },
+              "rowsPerPage": 25,
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "fornecedor",
+                    "useForSearch": true,
+                    "displayName": "Fornecedor"
+                  },
+                  {
+                    "fieldName": "uf",
+                    "displayName": "UF"
+                  },
+                  {
+                    "fieldName": "linhas_abertas",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 0,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "Linhas abertas"
+                  },
+                  {
+                    "fieldName": "linhas_atrasadas",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 0,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "Linhas atrasadas"
+                  },
+                  {
+                    "fieldName": "pct_no_prazo",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 1,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "% no prazo",
+                    "formatTemplate": "{{ @formatted }}%"
+                  },
+                  {
+                    "fieldName": "atraso_mediano_dias",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 1,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "Atraso mediano (dias)"
+                  },
+                  {
+                    "fieldName": "lead_time_p50_dias",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 1,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "Lead time p50"
+                  },
+                  {
+                    "fieldName": "lead_time_p90_dias",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 1,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "Lead time p90"
+                  },
+                  {
+                    "fieldName": "prazo_prometido_medio_dias",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 1,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "Prazo prometido"
+                  },
+                  {
+                    "fieldName": "saldo_vencido",
+                    "format": {
+                      "abbreviation": "none",
+                      "currencyCode": "BRL",
+                      "decimalPlaces": {
+                        "places": 0,
+                        "type": "exact"
+                      },
+                      "type": "number-currency"
+                    },
+                    "displayName": "Saldo vencido"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 7,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_contas_pagar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "contas_pagar",
+                  "fields": [
+                    {
+                      "name": "faixa_aging",
+                      "expression": "`faixa_aging`"
+                    },
+                    {
+                      "name": "measure(saldo_aberto)",
+                      "expression": "MEASURE(`saldo_aberto`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Contas a pagar por faixa de vencimento"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "faixa_aging",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "custom-order",
+                      "orderedValues": [
+                        "a_vencer",
+                        "1-30",
+                        "31-60",
+                        "61-90",
+                        "90+"
+                      ]
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(saldo_aberto)",
+                  "format": {
+                    "abbreviation": "none",
+                    "currencyCode": "BRL",
+                    "type": "number-currency",
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "exact"
+                    }
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "faixa_aging",
+                  "legend": {
+                    "hide": true
+                  },
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "display": {
+                    "type": "all"
+                  },
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 3,
+            "width": 6,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_linhas_atrasadas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpi_fornecedor",
+                  "fields": [
+                    {
+                      "name": "sum(linhas_atrasadas)",
+                      "expression": "SUM(`linhas_atrasadas`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Linhas atrasadas"
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(linhas_atrasadas)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "exact"
+                    },
+                    "type": "number-plain"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_saldo_vencido",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpi_fornecedor",
+                  "fields": [
+                    {
+                      "name": "sum(saldo_vencido)",
+                      "expression": "SUM(`saldo_vencido`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Saldo vencido"
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(saldo_vencido)",
+                  "format": {
+                    "abbreviation": "none",
+                    "currencyCode": "BRL",
+                    "decimalPlaces": {
+                      "places": 0,
+                      "type": "exact"
+                    },
+                    "type": "number-currency"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_pct_prazo",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpi_fornecedor",
+                  "fields": [
+                    {
+                      "name": "avg(pct_no_prazo)",
+                      "expression": "AVG(`pct_no_prazo`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`sem_historico` = false"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "% no prazo (média)"
+              },
+              "sparkChart": {
+                "hide": true
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(pct_no_prazo)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 1,
+                      "type": "exact"
+                    },
+                    "type": "number-plain"
+                  },
+                  "formatTemplate": "{{ @formatted }}%"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 0,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "bar_top10_fornecedores",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "top10_fornecedores",
+                  "fields": [
+                    {
+                      "name": "fornecedor",
+                      "expression": "`fornecedor`"
+                    },
+                    {
+                      "name": "measure(linhas_atrasadas)",
+                      "expression": "MEASURE(`linhas_atrasadas`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Top 10 fornecedores por linhas atrasadas"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "measure(linhas_atrasadas)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "fornecedor",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "fornecedor",
+                  "legend": {
+                    "hide": true
+                  },
+                  "scale": {
+                    "mappings": [
+                      {
+                        "color": "#D32F2F",
+                        "value": "Associação de Agricultores Familiares de Curralinho"
+                      },
+                      {
+                        "color": "#D32F2F",
+                        "value": "Câmara Distribuidora de Alimentos Ltda."
+                      },
+                      {
+                        "color": "#D32F2F",
+                        "value": "Distribuidora de Bebidas Brito"
+                      },
+                      {
+                        "color": "#D32F2F",
+                        "value": "Beneficiadora de Castanha Mendes Ltda."
+                      },
+                      {
+                        "color": "#D32F2F",
+                        "value": "Associação dos Produtores Extrativistas de São Sebastião da Boa Vista"
+                      },
+                      {
+                        "color": "#D32F2F",
+                        "value": "Sales Higiene e Limpeza Ltda."
+                      },
+                      {
+                        "color": "#D32F2F",
+                        "value": "Guerra Comércio de Alimentos Ltda."
+                      },
+                      {
+                        "color": "#D32F2F",
+                        "value": "Associação dos Produtores Extrativistas de Abaetetuba"
+                      },
+                      {
+                        "color": "#D32F2F",
+                        "value": "Pinto Comércio de Alimentos Ltda."
+                      },
+                      {
+                        "color": "#D32F2F",
+                        "value": "Embalagens Pimenta"
+                      }
+                    ],
+                    "type": "categorical"
+                  }
+                },
+                "label": {
+                  "display": {
+                    "type": "all"
+                  },
+                  "show": true
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 6,
+            "height": 4
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "saude_dados",
+      "displayName": "Saúde dos dados",
+      "layout": [
+        {
+          "widget": {
+            "name": "aviso_fatores",
+            "spec": {
+              "widgetType": "text",
+              "version": 1,
+              "encodings": {
+                "text": {
+                  "lines": [
+                    "**Atenção**\n",
+                    "\n",
+                    "Se a linha **“vendas: dias sem venda no fim da série”** estiver com `atencao`, os fatores de eventos dos últimos dias não são confiáveis."
+                  ],
+                  "fields": []
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 0,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "tabela_saude",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "saude_dados",
+                  "fields": [
+                    {
+                      "name": "grupo",
+                      "expression": "`grupo`"
+                    },
+                    {
+                      "name": "checagem",
+                      "expression": "`checagem`"
+                    },
+                    {
+                      "name": "checados",
+                      "expression": "`checados`"
+                    },
+                    {
+                      "name": "problemas",
+                      "expression": "`problemas`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    }
+                  ],
+                  "disaggregated": true,
+                  "orders": [
+                    {
+                      "direction": "DESC",
+                      "expression": "`checados`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Checagens de qualidade",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "grupo"
+                  },
+                  {
+                    "fieldName": "checagem"
+                  },
+                  {
+                    "fieldName": "checados",
+                    "displayName": "checados"
+                  },
+                  {
+                    "fieldName": "problemas"
+                  },
+                  {
+                    "fieldName": "status",
+                    "style": {
+                      "rules": [
+                        {
+                          "condition": {
+                            "operand": {
+                              "type": "data-value",
+                              "value": "falha"
+                            },
+                            "operator": "="
+                          },
+                          "foreground": "#C0392B",
+                          "fontWeight": 600
+                        },
+                        {
+                          "condition": {
+                            "operand": {
+                              "type": "data-value",
+                              "value": "atencao"
+                            },
+                            "operator": "="
+                          },
+                          "foreground": "#E67E22",
+                          "fontWeight": 600
+                        },
+                        {
+                          "condition": {
+                            "operand": {
+                              "type": "data-value",
+                              "value": "registrado"
+                            },
+                            "operator": "="
+                          },
+                          "foreground": "#2272B4",
+                          "fontWeight": 600
+                        },
+                        {
+                          "condition": {
+                            "operand": {
+                              "type": "data-value",
+                              "value": "ok"
+                            },
+                            "operator": "="
+                          },
+                          "foreground": "#27AE60",
+                          "fontWeight": 600
+                        }
+                      ],
+                      "type": "basic"
+                    }
+                  }
+                ],
+                "rowOrder": [
+                  {
+                    "by": "column-reversed",
+                    "field": {
+                      "index": 2
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 8,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_falhas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "saude_dados",
+                  "fields": [
+                    {
+                      "name": "measure(Falhas)",
+                      "expression": "MEASURE(`Falhas`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Falhas"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Falhas)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_dias_sem_venda_fim_serie",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "saude_dados",
+                  "fields": [
+                    {
+                      "name": "measure(Max dias sem venda fim série)",
+                      "expression": "MEASURE(`Max dias sem venda fim série`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Dias sem venda no fim da série"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Max dias sem venda fim série)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 9,
+            "width": 6,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_atencao",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "saude_dados",
+                  "fields": [
+                    {
+                      "name": "measure(Atenção)",
+                      "expression": "MEASURE(`Atenção`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Atenção"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Atenção)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 6,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_registrados",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "saude_dados",
+                  "fields": [
+                    {
+                      "name": "measure(Registrados)",
+                      "expression": "MEASURE(`Registrados`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Registrados"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(Registrados)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 6,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_ok",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "saude_dados",
+                  "fields": [
+                    {
+                      "name": "measure(OK)",
+                      "expression": "MEASURE(`OK`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "OK"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(OK)",
+                  "rowNumber": 0
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 6,
+            "width": 3,
+            "height": 3
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "global_filters",
+      "displayName": "Global Filters",
+      "layout": [
+        {
+          "widget": {
+            "name": "filter_categoria",
+            "queries": [
+              {
+                "name": "dashboards/01f1e4821c1e1cf595717da62a2d57a4/datasets/01f1e490f75718a6ab78069921c14fd0_categoria",
+                "query": {
+                  "datasetName": "risco_ruptura",
+                  "fields": [
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    },
+                    {
+                      "name": "categoria_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Categoria"
+              },
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "categoria",
+                    "queryName": "dashboards/01f1e4821c1e1cf595717da62a2d57a4/datasets/01f1e490f75718a6ab78069921c14fd0_categoria"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_cd",
+            "queries": [
+              {
+                "name": "dashboards/01f1e4821c1e1cf595717da62a2d57a4/datasets/01f1e490f75718a6ab78069921c14fd0_cd_sigla",
+                "query": {
+                  "datasetName": "risco_ruptura",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "CD"
+              },
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e4821c1e1cf595717da62a2d57a4/datasets/01f1e490f75718a6ab78069921c14fd0_cd_sigla"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_classe_risco",
+            "queries": [
+              {
+                "name": "dashboards/01f1e4821c1e1cf595717da62a2d57a4/datasets/01f1e490f75718a6ab78069921c14fd0_classe_risco",
+                "query": {
+                  "datasetName": "risco_ruptura",
+                  "fields": [
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "classe_risco_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Classe de risco"
+              },
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "classe_risco",
+                    "queryName": "dashboards/01f1e4821c1e1cf595717da62a2d57a4/datasets/01f1e490f75718a6ab78069921c14fd0_classe_risco"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 1,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_fornecedor",
+            "queries": [
+              {
+                "name": "dashboards/01f1e4821c1e1cf595717da62a2d57a4/datasets/01f1e490f75718a6ab78069921c14fd0_fornecedor_principal",
+                "query": {
+                  "datasetName": "risco_ruptura",
+                  "fields": [
+                    {
+                      "name": "fornecedor_principal",
+                      "expression": "`fornecedor_principal`"
+                    },
+                    {
+                      "name": "fornecedor_principal_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "Fornecedor principal"
+              },
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "fornecedor_principal",
+                    "queryName": "dashboards/01f1e4821c1e1cf595717da62a2d57a4/datasets/01f1e490f75718a6ab78069921c14fd0_fornecedor_principal"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 1,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED",
+      "visualizationColorMappings": [
+        {
+          "value": "a_vencer",
+          "color": "#388E3C"
+        },
+        {
+          "value": "1-30",
+          "color": "#FBC02D"
+        },
+        {
+          "value": "31-60",
+          "color": "#F57C00"
+        },
+        {
+          "value": "61-90",
+          "color": "#D32F2F"
+        },
+        {
+          "value": "90+",
+          "color": "#7B1FA2"
+        }
+      ]
+    },
+    "applyModeEnabled": false
+  }
+}
