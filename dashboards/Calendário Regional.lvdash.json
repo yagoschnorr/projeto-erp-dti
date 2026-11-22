@@ -1,0 +1,3763 @@
+{
+  "datasets": [
+    {
+      "name": "67ef1a4d",
+      "displayName": "linha_tempo",
+      "config": {
+        "version": "1.1",
+        "source": "SELECT\r\n  evento_codigo,\r\n  nome,\r\n  tipo,\r\n  abrangencia,\r\n  uf,\r\n  cd_sigla,\r\n  data_central,\r\n  inicio_janela,\r\n  fim_janela,\r\n  confianca_data,\r\n  CASE WHEN confianca_data = 'a_confirmar' THEN 'data a confirmar' ELSE NULL END AS aviso_data\r\nFROM estoque.gold.dim_evento_regional\r\nORDER BY data_central\r\n",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
+            "displayName": "Count"
+          }
+        ]
+      }
+    },
+    {
+      "name": "9f1947a8",
+      "displayName": "proximo_evento",
+      "config": {
+        "version": "1.1",
+        "source": "WITH ref AS (SELECT data_referencia FROM estoque.silver.parametros_execucao)\r\nSELECT\r\n  e.evento_codigo,\r\n  e.nome,\r\n  e.abrangencia,\r\n  e.uf,\r\n  e.cd_sigla,\r\n  e.data_central,\r\n  e.confianca_data,\r\n  CASE WHEN e.confianca_data = 'a_confirmar' THEN 'data a confirmar' ELSE NULL END AS aviso_data,\r\n  datediff(e.data_central, ref.data_referencia) AS dias_ate_evento,\r\n  ref.data_referencia\r\nFROM estoque.gold.dim_evento_regional e\r\nCROSS JOIN ref\r\nWHERE e.data_central > ref.data_referencia\r\nORDER BY e.data_central\r\n",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "proximo_nome",
+            "expr": "MIN_BY(nome, data_central)",
+            "displayName": "Próximo evento"
+          },
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
+            "displayName": "Count"
+          }
+        ]
+      }
+    },
+    {
+      "name": "94a7b381",
+      "displayName": "matriz_evento_categoria",
+      "config": {
+        "version": "1.1",
+        "source": "SELECT\r\n  evento_codigo,\r\n  cd_sigla,\r\n  uf,\r\n  categoria,\r\n  categoria_id,\r\n  avg(indice_14d) AS indice_medio,\r\n  avg(qtd_media_dia_base) AS qtd_media_dia_base_media,\r\n  max(status) AS status_mais_recente,\r\n  count(*) AS ocorrencias\r\nFROM estoque.gold.analise_evento_regional\r\nGROUP BY evento_codigo, cd_sigla, uf, categoria, categoria_id\r\n",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "indice_medio_ponderado",
+            "expr": "SUM(indice_medio * ocorrencias) / NULLIF(SUM(ocorrencias), 0)",
+            "displayName": "Índice médio ponderado"
+          },
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
+            "displayName": "Count"
+          }
+        ]
+      }
+    },
+    {
+      "name": "cd91dfb8",
+      "displayName": "comparacao_cds",
+      "config": {
+        "version": "1.1",
+        "source": "WITH eventos_ativos AS (\r\n  SELECT evento_codigo, count(*) AS cds_confirmados\r\n  FROM (\r\n    SELECT DISTINCT evento_codigo, cd_sigla\r\n    FROM estoque.gold.analise_evento_regional\r\n    WHERE status = 'efeito_confirmado'\r\n  )\r\n  GROUP BY evento_codigo\r\n)\r\nSELECT\r\n  a.evento_codigo,\r\n  a.cd_sigla,\r\n  a.uf,\r\n  avg(a.indice_14d) AS indice_medio,\r\n  avg(a.indice_vs_outros_cds) AS indice_vs_outros_cds_medio\r\nFROM estoque.gold.analise_evento_regional a\r\nJOIN eventos_ativos e ON e.evento_codigo = a.evento_codigo\r\nWHERE e.cds_confirmados >= 2\r\nGROUP BY a.evento_codigo, a.cd_sigla, a.uf\r\n",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
+            "displayName": "Count"
+          }
+        ]
+      }
+    },
+    {
+      "name": "f4f9404a",
+      "displayName": "ruptura_anual",
+      "config": {
+        "version": "1.1",
+        "source": "SELECT\r\n  evento_codigo,\r\n  cd_sigla,\r\n  uf,\r\n  year(data_central) AS ano,\r\n  sum(dias_ruptura_janela) * 100.0 / nullif(sum(dias_par_janela), 0) AS pct_ruptura_janela_ano,\r\n  sum(dias_ruptura_base) * 100.0 / nullif(sum(dias_par_base), 0) AS pct_ruptura_base_ano,\r\n  sum(dias_ruptura_depois) * 100.0 / nullif(sum(dias_par_depois), 0) AS pct_ruptura_depois_ano\r\nFROM estoque.gold.analise_evento_regional\r\nGROUP BY evento_codigo, cd_sigla, uf, year(data_central)\r\nORDER BY evento_codigo, cd_sigla, ano\r\n",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
+            "displayName": "Count"
+          }
+        ]
+      }
+    },
+    {
+      "name": "b024f402",
+      "displayName": "mix_regiao",
+      "config": {
+        "version": "1.1",
+        "source": "WITH ref AS (SELECT data_referencia FROM estoque.silver.parametros_execucao),\r\nreceita_cd AS (\r\n  SELECT v.cd_id, sum(v.valor_pedido) AS receita\r\n  FROM estoque.gold.fato_vendas_diarias v\r\n  CROSS JOIN ref\r\n  WHERE v.dia BETWEEN add_months(ref.data_referencia, -12) AND ref.data_referencia\r\n  GROUP BY v.cd_id\r\n),\r\ncom_cd AS (\r\n  SELECT r.cd_id, c.sigla AS cd_sigla, c.uf, r.receita\r\n  FROM receita_cd r\r\n  JOIN estoque.gold.dim_cd c ON c.cd_id = r.cd_id\r\n),\r\ntotal_uf AS (\r\n  SELECT uf, sum(receita) AS receita_uf\r\n  FROM com_cd\r\n  GROUP BY uf\r\n)\r\nSELECT\r\n  c.cd_sigla,\r\n  c.uf,\r\n  c.receita,\r\n  t.receita_uf,\r\n  c.receita * 100.0 / nullif(t.receita_uf, 0) AS pct_receita_vs_uf\r\nFROM com_cd c\r\nJOIN total_uf t ON t.uf = c.uf\r\nORDER BY c.uf, c.receita DESC\r\n",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
+            "displayName": "Count"
+          }
+        ]
+      }
+    },
+    {
+      "name": "5e270068",
+      "displayName": "itens_em_risco",
+      "config": {
+        "version": "1.1",
+        "source": "WITH ref AS (SELECT data_referencia FROM estoque.silver.parametros_execucao),\r\nproximo AS (\r\n  SELECT c.sigla AS cd_sigla, e.evento_codigo, e.data_central,\r\n         row_number() OVER (PARTITION BY c.sigla ORDER BY e.data_central) AS ordem\r\n  FROM estoque.gold.dim_evento_regional e\r\n  CROSS JOIN ref\r\n  JOIN estoque.gold.dim_cd c\r\n    ON (e.cd_sigla = c.sigla OR (e.cd_sigla IS NULL AND e.uf = c.uf))\r\n  WHERE e.data_central > ref.data_referencia\r\n),\r\ncategorias_evento AS (\r\n  SELECT DISTINCT a.cd_sigla, a.evento_codigo, a.categoria_id, a.categoria\r\n  FROM estoque.gold.analise_evento_regional a\r\n  JOIN proximo p ON p.cd_sigla = a.cd_sigla AND p.evento_codigo = a.evento_codigo AND p.ordem = 1\r\n  WHERE a.status = 'efeito_confirmado'\r\n)\r\nSELECT\r\n  ce.cd_sigla,\r\n  ce.evento_codigo,\r\n  r.categoria,\r\n  r.codigo,\r\n  r.produto,\r\n  r.classe_risco,\r\n  r.estoque_disponivel,\r\n  r.dias_ate_ruptura,\r\n  r.valor_em_risco,\r\n  r.evento_no_horizonte,\r\n  r.fator_pico_horizonte\r\nFROM categorias_evento ce\r\nJOIN estoque.gold.risco_ruptura r\r\n  ON r.cd_sigla = ce.cd_sigla AND r.categoria_id = ce.categoria_id\r\nWHERE r.classe_risco IN ('CRÍTICO', 'ALTO')\r\nORDER BY ce.cd_sigla, CASE WHEN r.classe_risco = 'CRÍTICO' THEN 0 ELSE 1 END, r.dias_ate_ruptura",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
+            "displayName": "Count"
+          }
+        ]
+      }
+    },
+    {
+      "name": "4264ef47",
+      "displayName": "curva_pico",
+      "config": {
+        "version": "1.1",
+        "source": "SELECT\r\n  evento_codigo,\r\n  cd_sigla,\r\n  uf,\r\n  categoria,\r\n  categoria_id,\r\n  semana_relativa,\r\n  avg(qtd_media_dia) AS qtd_media_dia,\r\n  avg(fator) AS fator,\r\n  sum(ocorrencias) AS ocorrencias\r\nFROM estoque.gold.perfil_evento_regional\r\nGROUP BY evento_codigo, cd_sigla, uf, categoria, categoria_id, semana_relativa\r\nORDER BY evento_codigo, cd_sigla, categoria, semana_relativa\r\n",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
+            "displayName": "Count"
+          }
+        ]
+      }
+    },
+    {
+      "name": "18197cb6",
+      "displayName": "eventos_monitorados",
+      "config": {
+        "version": "1.1",
+        "source": "SELECT\r\n  a.evento_codigo,\r\n  e.nome,\r\n  a.cd_sigla,\r\n  a.uf,\r\n  a.categoria,\r\n  max(a.status) AS status,\r\n  max(e.confianca_data) AS confianca_data,\r\n  CASE WHEN max(e.confianca_data) = 'a_confirmar' THEN 'data a confirmar' ELSE NULL END AS aviso_data,\r\n  CASE WHEN max(a.status) = 'sem_efeito' THEN 'monitorado, sem efeito detectado' ELSE NULL END AS aviso_status,\r\n  max(e.data_central) AS data_central_mais_recente\r\nFROM estoque.gold.analise_evento_regional a\r\nJOIN estoque.gold.dim_evento_regional e\r\n  ON e.evento_codigo = a.evento_codigo AND e.cd_sigla = a.cd_sigla\r\nWHERE e.alvo_tipo = 'cd'\r\nGROUP BY a.evento_codigo, e.nome, a.cd_sigla, a.uf, a.categoria\r\nORDER BY a.cd_sigla, a.evento_codigo, a.categoria\r\n",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
+            "displayName": "Count"
+          }
+        ]
+      }
+    },
+    {
+      "name": "5c51a564",
+      "displayName": "atendimento",
+      "config": {
+        "version": "1.1",
+        "source": "SELECT\r\n  f.cd_id,\r\n  c.sigla AS cd_sigla,\r\n  d.segmento,\r\n  d.regiao,\r\n  count(DISTINCT CASE WHEN f.linhas_com_falta > 0 THEN f.cliente_id END) AS clientes_afetados,\r\n  count(DISTINCT f.cliente_id) AS clientes_atendidos,\r\n  sum(f.qtd_nao_atendida) AS qtd_nao_atendida,\r\n  sum(f.pedidos) AS pedidos,\r\n  max(f.mes) AS ultimo_mes\r\nFROM estoque.gold.fato_atendimento_cliente f\r\nJOIN estoque.gold.dim_cliente d ON d.cliente_id = f.cliente_id\r\nJOIN estoque.gold.dim_cd c ON c.cd_id = f.cd_id\r\nWHERE f.mes_completo\r\nGROUP BY f.cd_id, c.sigla, d.segmento, d.regiao\r\n",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
+            "displayName": "Count"
+          }
+        ]
+      }
+    }
+  ],
+  "pages": [
+    {
+      "name": "7dc22c4c",
+      "displayName": "Pará",
+      "layout": [
+        {
+          "widget": {
+            "name": "matriz_evento_categoria",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "94a7b381",
+                  "fields": [
+                    {
+                      "name": "evento_codigo",
+                      "expression": "`evento_codigo`"
+                    },
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    },
+                    {
+                      "name": "measure(indice_medio_ponderado)",
+                      "expression": "MEASURE(`indice_medio_ponderado`)"
+                    },
+                    {
+                      "name": "max(status_mais_recente)",
+                      "expression": "MAX(`status_mais_recente`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Matriz evento x categoria"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "evento_codigo"
+                  },
+                  {
+                    "fieldName": "categoria"
+                  },
+                  {
+                    "fieldName": "measure(indice_medio_ponderado)"
+                  },
+                  {
+                    "fieldName": "max(status_mais_recente)"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 12,
+            "width": 6,
+            "height": 10
+          }
+        },
+        {
+          "widget": {
+            "name": "comparacao_cds",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "cd91dfb8",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "evento_codigo",
+                      "expression": "`evento_codigo`"
+                    },
+                    {
+                      "name": "avg(indice_medio)",
+                      "expression": "AVG(`indice_medio`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "`evento_codigo` IN ('cirio', 'semana_santa', 'natal', 'ferias_julho')"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Comparação dos 4 CDs"
+              },
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "evento_codigo",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(indice_medio)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "cd_sigla",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 22,
+            "width": 6,
+            "height": 10
+          }
+        },
+        {
+          "widget": {
+            "name": "ruptura_anual",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f4f9404a",
+                  "fields": [
+                    {
+                      "name": "evento_codigo",
+                      "expression": "`evento_codigo`"
+                    },
+                    {
+                      "name": "ano",
+                      "expression": "`ano`"
+                    },
+                    {
+                      "name": "avg(pct_ruptura_janela_ano)",
+                      "expression": "AVG(`pct_ruptura_janela_ano`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Ruptura antes do evento, ano a ano"
+              },
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "ano",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(pct_ruptura_janela_ano)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "evento_codigo",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 22,
+            "width": 6,
+            "height": 10
+          }
+        },
+        {
+          "widget": {
+            "name": "linha_tempo_eventos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "67ef1a4d",
+                  "fields": [
+                    {
+                      "name": "nome",
+                      "expression": "`nome`"
+                    },
+                    {
+                      "name": "tipo",
+                      "expression": "`tipo`"
+                    },
+                    {
+                      "name": "uf",
+                      "expression": "`uf`"
+                    },
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "data_central",
+                      "expression": "`data_central`"
+                    },
+                    {
+                      "name": "confianca_data",
+                      "expression": "`confianca_data`"
+                    },
+                    {
+                      "name": "aviso_data",
+                      "expression": "`aviso_data`"
+                    }
+                  ],
+                  "disaggregated": true,
+                  "orders": [
+                    {
+                      "direction": "ASC",
+                      "expression": "`data_central`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Linha do tempo de eventos"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "nome"
+                  },
+                  {
+                    "fieldName": "tipo"
+                  },
+                  {
+                    "fieldName": "uf"
+                  },
+                  {
+                    "fieldName": "cd_sigla"
+                  },
+                  {
+                    "fieldName": "data_central",
+                    "format": {
+                      "date": "locale-number-month-full-year",
+                      "leadingZeros": true,
+                      "type": "date"
+                    }
+                  },
+                  {
+                    "fieldName": "confianca_data"
+                  },
+                  {
+                    "fieldName": "aviso_data"
+                  }
+                ],
+                "rowOrder": [
+                  {
+                    "by": "column",
+                    "field": {
+                      "index": 4
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 12
+          }
+        },
+        {
+          "widget": {
+            "name": "proximos_eventos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "9f1947a8",
+                  "fields": [
+                    {
+                      "name": "nome",
+                      "expression": "`nome`"
+                    },
+                    {
+                      "name": "uf",
+                      "expression": "`uf`"
+                    },
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "data_central",
+                      "expression": "`data_central`"
+                    },
+                    {
+                      "name": "dias_ate_evento",
+                      "expression": "`dias_ate_evento`"
+                    },
+                    {
+                      "name": "aviso_data",
+                      "expression": "`aviso_data`"
+                    }
+                  ],
+                  "disaggregated": true,
+                  "orders": [
+                    {
+                      "direction": "ASC",
+                      "expression": "`data_central`"
+                    }
+                  ]
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Próximos eventos"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "nome"
+                  },
+                  {
+                    "fieldName": "uf"
+                  },
+                  {
+                    "fieldName": "cd_sigla"
+                  },
+                  {
+                    "fieldName": "data_central",
+                    "format": {
+                      "date": "locale-number-month-full-year",
+                      "leadingZeros": true,
+                      "type": "date"
+                    }
+                  },
+                  {
+                    "fieldName": "dias_ate_evento"
+                  },
+                  {
+                    "fieldName": "aviso_data"
+                  }
+                ],
+                "rowOrder": [
+                  {
+                    "by": "column",
+                    "field": {
+                      "index": 3
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 6,
+            "height": 10
+          }
+        },
+        {
+          "widget": {
+            "name": "aviso_ficticio",
+            "spec": {
+              "version": 1,
+              "widgetType": "text",
+              "encodings": {
+                "text": {
+                  "fields": [],
+                  "lines": [
+                    "Dados fictícios, gerados para fins acadêmicos."
+                  ]
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 32,
+            "width": 12,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "07f8e4de",
+      "displayName": "Belém",
+      "layout": [
+        {
+          "widget": {
+            "name": "filtro_cd",
+            "queries": [
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604f6d21ff0bc9a555c2139b2b3_cd_sigla",
+                "query": {
+                  "datasetName": "b024f402",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60529161e379eb6e77320dc9b12_cd_sigla",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60538131eeaa8b81ec42f5ee6d0_cd_sigla",
+                "query": {
+                  "datasetName": "4264ef47",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604eca910b3a8ce573cd1e3572e_cd_sigla",
+                "query": {
+                  "datasetName": "f4f9404a",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e6053dd81a42bdd3b2444414488c_cd_sigla",
+                "query": {
+                  "datasetName": "18197cb6",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60548251a3e940dd2cdc9194fc8_cd_sigla",
+                "query": {
+                  "datasetName": "5c51a564",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "disallowAll": true,
+              "scale": {
+                "type": "categorical"
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "BEL"
+                      }
+                    ]
+                  }
+                }
+              },
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "CD"
+              },
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604f6d21ff0bc9a555c2139b2b3_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60529161e379eb6e77320dc9b12_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60538131eeaa8b81ec42f5ee6d0_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604eca910b3a8ce573cd1e3572e_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e6053dd81a42bdd3b2444414488c_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60548251a3e940dd2cdc9194fc8_cd_sigla"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_mix_receita",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b024f402",
+                  "fields": [
+                    {
+                      "name": "avg(pct_receita_vs_uf)",
+                      "expression": "AVG(`pct_receita_vs_uf`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Mix de receita vs. Pará"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(pct_receita_vs_uf)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 1,
+                      "type": "max"
+                    },
+                    "type": "number-plain"
+                  },
+                  "formatTemplate": "{{ @formatted }}%"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_data_proximo_evento",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "9f1947a8",
+                  "fields": [
+                    {
+                      "name": "min(data_central)",
+                      "expression": "MIN(`data_central`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "(`cd_sigla` IN ('BEL') OR `cd_sigla` IS NULL)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Data do próximo evento"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "min(data_central)",
+                  "format": {
+                    "date": "locale-number-month-full-year",
+                    "leadingZeros": true,
+                    "type": "date"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "itens_em_risco",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    },
+                    {
+                      "name": "codigo",
+                      "expression": "`codigo`"
+                    },
+                    {
+                      "name": "produto",
+                      "expression": "`produto`"
+                    },
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "dias_ate_ruptura",
+                      "expression": "`dias_ate_ruptura`"
+                    },
+                    {
+                      "name": "valor_em_risco",
+                      "expression": "`valor_em_risco`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Itens em risco"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "categoria"
+                  },
+                  {
+                    "fieldName": "codigo"
+                  },
+                  {
+                    "fieldName": "produto"
+                  },
+                  {
+                    "fieldName": "classe_risco"
+                  },
+                  {
+                    "fieldName": "dias_ate_ruptura"
+                  },
+                  {
+                    "fieldName": "valor_em_risco",
+                    "format": {
+                      "abbreviation": "compact",
+                      "currencyCode": "BRL",
+                      "decimalPlaces": {
+                        "places": 1,
+                        "type": "max"
+                      },
+                      "type": "number-currency"
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 12,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "ruptura_anual",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f4f9404a",
+                  "fields": [
+                    {
+                      "name": "evento_codigo",
+                      "expression": "`evento_codigo`"
+                    },
+                    {
+                      "name": "ano",
+                      "expression": "`ano`"
+                    },
+                    {
+                      "name": "avg(pct_ruptura_janela_ano)",
+                      "expression": "AVG(`pct_ruptura_janela_ano`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Ruptura nos eventos, ano a ano",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "ano",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(pct_ruptura_janela_ano)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "evento_codigo",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 12,
+            "width": 6,
+            "height": 10
+          }
+        },
+        {
+          "widget": {
+            "name": "destaque_cirio",
+            "spec": {
+              "version": 1,
+              "widgetType": "text",
+              "encodings": {
+                "text": {
+                  "fields": [],
+                  "lines": [
+                    "**Destaque:** observe qual categoria atinge o maior fator na semana 0 (pico do evento)."
+                  ]
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 22,
+            "width": 12,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "eventos_monitorados",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "18197cb6",
+                  "fields": [
+                    {
+                      "name": "nome",
+                      "expression": "`nome`"
+                    },
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    },
+                    {
+                      "name": "confianca_data",
+                      "expression": "`confianca_data`"
+                    },
+                    {
+                      "name": "aviso_status",
+                      "expression": "`aviso_status`"
+                    },
+                    {
+                      "name": "aviso_data",
+                      "expression": "`aviso_data`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Eventos locais monitorados"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "nome"
+                  },
+                  {
+                    "fieldName": "categoria"
+                  },
+                  {
+                    "fieldName": "status"
+                  },
+                  {
+                    "fieldName": "confianca_data"
+                  },
+                  {
+                    "fieldName": "aviso_status"
+                  },
+                  {
+                    "fieldName": "aviso_data"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 25,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "clientes_segmento",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5c51a564",
+                  "fields": [
+                    {
+                      "name": "segmento",
+                      "expression": "`segmento`"
+                    },
+                    {
+                      "name": "sum(clientes_afetados)",
+                      "expression": "SUM(`clientes_afetados`)"
+                    },
+                    {
+                      "name": "sum(clientes_atendidos)",
+                      "expression": "SUM(`clientes_atendidos`)"
+                    },
+                    {
+                      "name": "sum(qtd_nao_atendida)",
+                      "expression": "SUM(`qtd_nao_atendida`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Clientes afetados por segmento"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "segmento"
+                  },
+                  {
+                    "fieldName": "sum(clientes_afetados)"
+                  },
+                  {
+                    "fieldName": "sum(clientes_atendidos)"
+                  },
+                  {
+                    "fieldName": "sum(qtd_nao_atendida)",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 0,
+                        "type": "max"
+                      },
+                      "type": "number-plain"
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 25,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "aviso_ficticio",
+            "spec": {
+              "version": 1,
+              "widgetType": "text",
+              "encodings": {
+                "text": {
+                  "fields": [],
+                  "lines": [
+                    "Dados fictícios, gerados para fins acadêmicos."
+                  ]
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 33,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_proximo_evento",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "9f1947a8",
+                  "fields": [
+                    {
+                      "name": "measure(proximo_nome)",
+                      "expression": "MEASURE(`proximo_nome`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "(`cd_sigla` IN ('BEL') OR `cd_sigla` IS NULL)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Próximo evento"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(proximo_nome)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "curva_pico",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "4264ef47",
+                  "fields": [
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    },
+                    {
+                      "name": "semana_relativa",
+                      "expression": "`semana_relativa`"
+                    },
+                    {
+                      "name": "avg(fator)",
+                      "expression": "AVG(`fator`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Curva do pico"
+              },
+              "annotations": [
+                {
+                  "encodings": {
+                    "label": {
+                      "value": "fator = 1"
+                    },
+                    "type": "constant",
+                    "y": {
+                      "dataValue": "1",
+                      "dataType": "DOUBLE"
+                    }
+                  },
+                  "type": "horizontal-line"
+                }
+              ],
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "semana_relativa",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(fator)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "categoria",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 6,
+            "height": 10
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "cf053ab6",
+      "displayName": "Castanhal",
+      "layout": [
+        {
+          "widget": {
+            "name": "filtro_cd",
+            "queries": [
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604f6d21ff0bc9a555c2139b2b3_cd_sigla",
+                "query": {
+                  "datasetName": "b024f402",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60529161e379eb6e77320dc9b12_cd_sigla",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60538131eeaa8b81ec42f5ee6d0_cd_sigla",
+                "query": {
+                  "datasetName": "4264ef47",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604eca910b3a8ce573cd1e3572e_cd_sigla",
+                "query": {
+                  "datasetName": "f4f9404a",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e6053dd81a42bdd3b2444414488c_cd_sigla",
+                "query": {
+                  "datasetName": "18197cb6",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60548251a3e940dd2cdc9194fc8_cd_sigla",
+                "query": {
+                  "datasetName": "5c51a564",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "disallowAll": true,
+              "scale": {
+                "type": "categorical"
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "CAS"
+                      }
+                    ]
+                  }
+                }
+              },
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "CD"
+              },
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604f6d21ff0bc9a555c2139b2b3_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60529161e379eb6e77320dc9b12_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60538131eeaa8b81ec42f5ee6d0_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604eca910b3a8ce573cd1e3572e_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e6053dd81a42bdd3b2444414488c_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60548251a3e940dd2cdc9194fc8_cd_sigla"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_mix_receita",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b024f402",
+                  "fields": [
+                    {
+                      "name": "avg(pct_receita_vs_uf)",
+                      "expression": "AVG(`pct_receita_vs_uf`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Mix de receita vs. Pará"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(pct_receita_vs_uf)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 1,
+                      "type": "max"
+                    },
+                    "type": "number-plain"
+                  },
+                  "formatTemplate": "{{ @formatted }}%"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_proximo_evento",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "9f1947a8",
+                  "fields": [
+                    {
+                      "name": "measure(proximo_nome)",
+                      "expression": "MEASURE(`proximo_nome`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "(`cd_sigla` IN ('CAS') OR `cd_sigla` IS NULL)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Próximo evento"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(proximo_nome)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_data_proximo_evento",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "9f1947a8",
+                  "fields": [
+                    {
+                      "name": "min(data_central)",
+                      "expression": "MIN(`data_central`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "(`cd_sigla` IN ('CAS') OR `cd_sigla` IS NULL)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Data do próximo evento"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "min(data_central)",
+                  "format": {
+                    "date": "locale-number-month-full-year",
+                    "leadingZeros": true,
+                    "type": "date"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "itens_em_risco",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    },
+                    {
+                      "name": "codigo",
+                      "expression": "`codigo`"
+                    },
+                    {
+                      "name": "produto",
+                      "expression": "`produto`"
+                    },
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "dias_ate_ruptura",
+                      "expression": "`dias_ate_ruptura`"
+                    },
+                    {
+                      "name": "valor_em_risco",
+                      "expression": "`valor_em_risco`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Itens em risco"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "categoria"
+                  },
+                  {
+                    "fieldName": "codigo"
+                  },
+                  {
+                    "fieldName": "produto"
+                  },
+                  {
+                    "fieldName": "classe_risco"
+                  },
+                  {
+                    "fieldName": "dias_ate_ruptura"
+                  },
+                  {
+                    "fieldName": "valor_em_risco",
+                    "format": {
+                      "abbreviation": "compact",
+                      "currencyCode": "BRL",
+                      "decimalPlaces": {
+                        "places": 1,
+                        "type": "max"
+                      },
+                      "type": "number-currency"
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 12,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "curva_pico",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "4264ef47",
+                  "fields": [
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    },
+                    {
+                      "name": "semana_relativa",
+                      "expression": "`semana_relativa`"
+                    },
+                    {
+                      "name": "avg(fator)",
+                      "expression": "AVG(`fator`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Curva do pico"
+              },
+              "annotations": [
+                {
+                  "encodings": {
+                    "label": {
+                      "value": "fator = 1"
+                    },
+                    "type": "constant",
+                    "y": {
+                      "dataValue": "1",
+                      "dataType": "DOUBLE"
+                    }
+                  },
+                  "type": "horizontal-line"
+                }
+              ],
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "semana_relativa",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(fator)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "categoria",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 6,
+            "height": 10
+          }
+        },
+        {
+          "widget": {
+            "name": "ruptura_anual",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f4f9404a",
+                  "fields": [
+                    {
+                      "name": "evento_codigo",
+                      "expression": "`evento_codigo`"
+                    },
+                    {
+                      "name": "ano",
+                      "expression": "`ano`"
+                    },
+                    {
+                      "name": "avg(pct_ruptura_janela_ano)",
+                      "expression": "AVG(`pct_ruptura_janela_ano`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Ruptura nos eventos, ano a ano",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "ano",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(pct_ruptura_janela_ano)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "evento_codigo",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 12,
+            "width": 6,
+            "height": 10
+          }
+        },
+        {
+          "widget": {
+            "name": "destaque_cirio",
+            "spec": {
+              "version": 1,
+              "widgetType": "text",
+              "encodings": {
+                "text": {
+                  "fields": [],
+                  "lines": [
+                    "**Destaque:** observe qual categoria atinge o maior fator na semana 0 (pico do evento)."
+                  ]
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 22,
+            "width": 12,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "eventos_monitorados",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "18197cb6",
+                  "fields": [
+                    {
+                      "name": "nome",
+                      "expression": "`nome`"
+                    },
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    },
+                    {
+                      "name": "confianca_data",
+                      "expression": "`confianca_data`"
+                    },
+                    {
+                      "name": "aviso_status",
+                      "expression": "`aviso_status`"
+                    },
+                    {
+                      "name": "aviso_data",
+                      "expression": "`aviso_data`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showDescription": true,
+                "showTitle": true,
+                "title": "Eventos locais monitorados",
+                "description": "Evento monitorado de referência da página: Expofac."
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "nome",
+                    "format": {
+                      "mappings": [
+                        {
+                          "alias": "★ Expofac — evento de referência",
+                          "value": "Expofac"
+                        }
+                      ],
+                      "type": "alias"
+                    }
+                  },
+                  {
+                    "fieldName": "categoria"
+                  },
+                  {
+                    "fieldName": "status"
+                  },
+                  {
+                    "fieldName": "confianca_data"
+                  },
+                  {
+                    "fieldName": "aviso_status"
+                  },
+                  {
+                    "fieldName": "aviso_data"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 25,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "clientes_segmento",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5c51a564",
+                  "fields": [
+                    {
+                      "name": "segmento",
+                      "expression": "`segmento`"
+                    },
+                    {
+                      "name": "sum(clientes_afetados)",
+                      "expression": "SUM(`clientes_afetados`)"
+                    },
+                    {
+                      "name": "sum(clientes_atendidos)",
+                      "expression": "SUM(`clientes_atendidos`)"
+                    },
+                    {
+                      "name": "sum(qtd_nao_atendida)",
+                      "expression": "SUM(`qtd_nao_atendida`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Clientes afetados por segmento"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "segmento"
+                  },
+                  {
+                    "fieldName": "sum(clientes_afetados)"
+                  },
+                  {
+                    "fieldName": "sum(clientes_atendidos)"
+                  },
+                  {
+                    "fieldName": "sum(qtd_nao_atendida)",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 0,
+                        "type": "max"
+                      },
+                      "type": "number-plain"
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 25,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "aviso_ficticio",
+            "spec": {
+              "version": 1,
+              "widgetType": "text",
+              "encodings": {
+                "text": {
+                  "fields": [],
+                  "lines": [
+                    "Dados fictícios, gerados para fins acadêmicos."
+                  ]
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 33,
+            "width": 12,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "c8cc8015",
+      "displayName": "Marabá",
+      "layout": [
+        {
+          "widget": {
+            "name": "filtro_cd",
+            "queries": [
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604f6d21ff0bc9a555c2139b2b3_cd_sigla",
+                "query": {
+                  "datasetName": "b024f402",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60529161e379eb6e77320dc9b12_cd_sigla",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60538131eeaa8b81ec42f5ee6d0_cd_sigla",
+                "query": {
+                  "datasetName": "4264ef47",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604eca910b3a8ce573cd1e3572e_cd_sigla",
+                "query": {
+                  "datasetName": "f4f9404a",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e6053dd81a42bdd3b2444414488c_cd_sigla",
+                "query": {
+                  "datasetName": "18197cb6",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60548251a3e940dd2cdc9194fc8_cd_sigla",
+                "query": {
+                  "datasetName": "5c51a564",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "disallowAll": true,
+              "scale": {
+                "type": "categorical"
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "MAB"
+                      }
+                    ]
+                  }
+                }
+              },
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "CD"
+              },
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604f6d21ff0bc9a555c2139b2b3_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60529161e379eb6e77320dc9b12_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60538131eeaa8b81ec42f5ee6d0_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604eca910b3a8ce573cd1e3572e_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e6053dd81a42bdd3b2444414488c_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60548251a3e940dd2cdc9194fc8_cd_sigla"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_mix_receita",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b024f402",
+                  "fields": [
+                    {
+                      "name": "avg(pct_receita_vs_uf)",
+                      "expression": "AVG(`pct_receita_vs_uf`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Mix de receita vs. Pará"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(pct_receita_vs_uf)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 1,
+                      "type": "max"
+                    },
+                    "type": "number-plain"
+                  },
+                  "formatTemplate": "{{ @formatted }}%"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_proximo_evento",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "9f1947a8",
+                  "fields": [
+                    {
+                      "name": "measure(proximo_nome)",
+                      "expression": "MEASURE(`proximo_nome`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "(`cd_sigla` IN ('MAB') OR `cd_sigla` IS NULL)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Próximo evento"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(proximo_nome)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_data_proximo_evento",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "9f1947a8",
+                  "fields": [
+                    {
+                      "name": "min(data_central)",
+                      "expression": "MIN(`data_central`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "(`cd_sigla` IN ('MAB') OR `cd_sigla` IS NULL)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Data do próximo evento"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "min(data_central)",
+                  "format": {
+                    "date": "locale-number-month-full-year",
+                    "leadingZeros": true,
+                    "type": "date"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "itens_em_risco",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    },
+                    {
+                      "name": "codigo",
+                      "expression": "`codigo`"
+                    },
+                    {
+                      "name": "produto",
+                      "expression": "`produto`"
+                    },
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "dias_ate_ruptura",
+                      "expression": "`dias_ate_ruptura`"
+                    },
+                    {
+                      "name": "valor_em_risco",
+                      "expression": "`valor_em_risco`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Itens em risco"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "categoria"
+                  },
+                  {
+                    "fieldName": "codigo"
+                  },
+                  {
+                    "fieldName": "produto"
+                  },
+                  {
+                    "fieldName": "classe_risco"
+                  },
+                  {
+                    "fieldName": "dias_ate_ruptura"
+                  },
+                  {
+                    "fieldName": "valor_em_risco",
+                    "format": {
+                      "abbreviation": "compact",
+                      "currencyCode": "BRL",
+                      "decimalPlaces": {
+                        "places": 1,
+                        "type": "max"
+                      },
+                      "type": "number-currency"
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 12,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "curva_pico",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "4264ef47",
+                  "fields": [
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    },
+                    {
+                      "name": "semana_relativa",
+                      "expression": "`semana_relativa`"
+                    },
+                    {
+                      "name": "avg(fator)",
+                      "expression": "AVG(`fator`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Curva do pico"
+              },
+              "annotations": [
+                {
+                  "encodings": {
+                    "label": {
+                      "value": "fator = 1"
+                    },
+                    "type": "constant",
+                    "y": {
+                      "dataValue": "1",
+                      "dataType": "DOUBLE"
+                    }
+                  },
+                  "type": "horizontal-line"
+                }
+              ],
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "semana_relativa",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(fator)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "categoria",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 6,
+            "height": 10
+          }
+        },
+        {
+          "widget": {
+            "name": "ruptura_anual",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f4f9404a",
+                  "fields": [
+                    {
+                      "name": "evento_codigo",
+                      "expression": "`evento_codigo`"
+                    },
+                    {
+                      "name": "ano",
+                      "expression": "`ano`"
+                    },
+                    {
+                      "name": "avg(pct_ruptura_janela_ano)",
+                      "expression": "AVG(`pct_ruptura_janela_ano`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Ruptura nos eventos, ano a ano",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "ano",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(pct_ruptura_janela_ano)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "evento_codigo",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 12,
+            "width": 6,
+            "height": 10
+          }
+        },
+        {
+          "widget": {
+            "name": "destaque_mix",
+            "spec": {
+              "version": 1,
+              "widgetType": "text",
+              "encodings": {
+                "text": {
+                  "fields": [],
+                  "lines": [
+                    "**Destaque:** o mix de Marabá é puxado pelas categorias **Alcoólicas** e **Carnes e Aves Congeladas**, as mais sensíveis aos eventos no CD (ver Curva do pico)."
+                  ]
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 22,
+            "width": 12,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "eventos_monitorados",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "18197cb6",
+                  "fields": [
+                    {
+                      "name": "nome",
+                      "expression": "`nome`"
+                    },
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    },
+                    {
+                      "name": "confianca_data",
+                      "expression": "`confianca_data`"
+                    },
+                    {
+                      "name": "aviso_status",
+                      "expression": "`aviso_status`"
+                    },
+                    {
+                      "name": "aviso_data",
+                      "expression": "`aviso_data`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showDescription": true,
+                "showTitle": true,
+                "title": {
+                  "value": "Eventos locais monitorados",
+                  "fields": []
+                },
+                "description": "Expoama: avaliado pela equipe como efeito estatístico não confirmado (amostra pequena) — ver docs/DECISOES.md, embora o status salvo seja efeito\\_confirmado."
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "nome",
+                    "format": {
+                      "mappings": [
+                        {
+                          "alias": "★ Expoama — Avaliado pela equipe como efeito estatístico não confirmado (amostra pequena) — ver docs/DECISOES.md",
+                          "value": "Expoama"
+                        }
+                      ],
+                      "type": "alias"
+                    }
+                  },
+                  {
+                    "fieldName": "categoria"
+                  },
+                  {
+                    "fieldName": "status"
+                  },
+                  {
+                    "fieldName": "confianca_data"
+                  },
+                  {
+                    "fieldName": "aviso_status"
+                  },
+                  {
+                    "fieldName": "aviso_data"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 25,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "clientes_segmento",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5c51a564",
+                  "fields": [
+                    {
+                      "name": "segmento",
+                      "expression": "`segmento`"
+                    },
+                    {
+                      "name": "sum(clientes_afetados)",
+                      "expression": "SUM(`clientes_afetados`)"
+                    },
+                    {
+                      "name": "sum(clientes_atendidos)",
+                      "expression": "SUM(`clientes_atendidos`)"
+                    },
+                    {
+                      "name": "sum(qtd_nao_atendida)",
+                      "expression": "SUM(`qtd_nao_atendida`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Clientes afetados por segmento"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "segmento"
+                  },
+                  {
+                    "fieldName": "sum(clientes_afetados)"
+                  },
+                  {
+                    "fieldName": "sum(clientes_atendidos)"
+                  },
+                  {
+                    "fieldName": "sum(qtd_nao_atendida)",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 0,
+                        "type": "max"
+                      },
+                      "type": "number-plain"
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 25,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "aviso_ficticio",
+            "spec": {
+              "version": 1,
+              "widgetType": "text",
+              "encodings": {
+                "text": {
+                  "fields": [],
+                  "lines": [
+                    "Dados fictícios, gerados para fins acadêmicos."
+                  ]
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 33,
+            "width": 12,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    },
+    {
+      "name": "67861abc",
+      "displayName": "Santarém",
+      "layout": [
+        {
+          "widget": {
+            "name": "filtro_cd",
+            "queries": [
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604f6d21ff0bc9a555c2139b2b3_cd_sigla",
+                "query": {
+                  "datasetName": "b024f402",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60529161e379eb6e77320dc9b12_cd_sigla",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60538131eeaa8b81ec42f5ee6d0_cd_sigla",
+                "query": {
+                  "datasetName": "4264ef47",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604eca910b3a8ce573cd1e3572e_cd_sigla",
+                "query": {
+                  "datasetName": "f4f9404a",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e6053dd81a42bdd3b2444414488c_cd_sigla",
+                "query": {
+                  "datasetName": "18197cb6",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              },
+              {
+                "name": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60548251a3e940dd2cdc9194fc8_cd_sigla",
+                "query": {
+                  "datasetName": "5c51a564",
+                  "fields": [
+                    {
+                      "name": "cd_sigla",
+                      "expression": "`cd_sigla`"
+                    },
+                    {
+                      "name": "cd_sigla_associativity",
+                      "expression": "COUNT_IF(`associative_filter_predicate_group`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "disallowAll": true,
+              "scale": {
+                "type": "categorical"
+              },
+              "selection": {
+                "defaultSelection": {
+                  "values": {
+                    "dataType": "STRING",
+                    "values": [
+                      {
+                        "value": "STM"
+                      }
+                    ]
+                  }
+                }
+              },
+              "version": 2,
+              "frame": {
+                "showTitle": true,
+                "title": "CD"
+              },
+              "widgetType": "filter-single-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604f6d21ff0bc9a555c2139b2b3_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60529161e379eb6e77320dc9b12_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60538131eeaa8b81ec42f5ee6d0_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e604eca910b3a8ce573cd1e3572e_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e6053dd81a42bdd3b2444414488c_cd_sigla"
+                  },
+                  {
+                    "fieldName": "cd_sigla",
+                    "queryName": "dashboards/01f1e60402ca14768692f05756cc16e2/datasets/01f1e60548251a3e940dd2cdc9194fc8_cd_sigla"
+                  }
+                ]
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_mix_receita",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "b024f402",
+                  "fields": [
+                    {
+                      "name": "avg(pct_receita_vs_uf)",
+                      "expression": "AVG(`pct_receita_vs_uf`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Mix de receita vs. Pará"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(pct_receita_vs_uf)",
+                  "format": {
+                    "abbreviation": "none",
+                    "decimalPlaces": {
+                      "places": 1,
+                      "type": "max"
+                    },
+                    "type": "number-plain"
+                  },
+                  "formatTemplate": "{{ @formatted }}%"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_proximo_evento",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "9f1947a8",
+                  "fields": [
+                    {
+                      "name": "measure(proximo_nome)",
+                      "expression": "MEASURE(`proximo_nome`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "(`cd_sigla` IN ('STM') OR `cd_sigla` IS NULL)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Próximo evento"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "measure(proximo_nome)"
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "counter_data_proximo_evento",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "9f1947a8",
+                  "fields": [
+                    {
+                      "name": "min(data_central)",
+                      "expression": "MIN(`data_central`)"
+                    }
+                  ],
+                  "filters": [
+                    {
+                      "expression": "(`cd_sigla` IN ('STM') OR `cd_sigla` IS NULL)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Data do próximo evento"
+              },
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "min(data_central)",
+                  "format": {
+                    "date": "locale-number-month-full-year",
+                    "leadingZeros": true,
+                    "type": "date"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 0,
+            "width": 3,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "itens_em_risco",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    },
+                    {
+                      "name": "codigo",
+                      "expression": "`codigo`"
+                    },
+                    {
+                      "name": "produto",
+                      "expression": "`produto`"
+                    },
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "dias_ate_ruptura",
+                      "expression": "`dias_ate_ruptura`"
+                    },
+                    {
+                      "name": "valor_em_risco",
+                      "expression": "`valor_em_risco`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Itens em risco"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "categoria"
+                  },
+                  {
+                    "fieldName": "codigo"
+                  },
+                  {
+                    "fieldName": "produto"
+                  },
+                  {
+                    "fieldName": "classe_risco"
+                  },
+                  {
+                    "fieldName": "dias_ate_ruptura"
+                  },
+                  {
+                    "fieldName": "valor_em_risco",
+                    "format": {
+                      "abbreviation": "compact",
+                      "currencyCode": "BRL",
+                      "decimalPlaces": {
+                        "places": 1,
+                        "type": "max"
+                      },
+                      "type": "number-currency"
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 12,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "curva_pico",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "4264ef47",
+                  "fields": [
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    },
+                    {
+                      "name": "semana_relativa",
+                      "expression": "`semana_relativa`"
+                    },
+                    {
+                      "name": "avg(fator)",
+                      "expression": "AVG(`fator`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Curva do pico"
+              },
+              "annotations": [
+                {
+                  "encodings": {
+                    "label": {
+                      "value": "fator = 1"
+                    },
+                    "type": "constant",
+                    "y": {
+                      "dataValue": "1",
+                      "dataType": "DOUBLE"
+                    }
+                  },
+                  "type": "horizontal-line"
+                }
+              ],
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "semana_relativa",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(fator)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "categoria",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 12,
+            "width": 6,
+            "height": 10
+          }
+        },
+        {
+          "widget": {
+            "name": "ruptura_anual",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "f4f9404a",
+                  "fields": [
+                    {
+                      "name": "evento_codigo",
+                      "expression": "`evento_codigo`"
+                    },
+                    {
+                      "name": "ano",
+                      "expression": "`ano`"
+                    },
+                    {
+                      "name": "avg(pct_ruptura_janela_ano)",
+                      "expression": "AVG(`pct_ruptura_janela_ano`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": {
+                  "value": "Ruptura nos eventos, ano a ano",
+                  "fields": []
+                }
+              },
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "ano",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "avg(pct_ruptura_janela_ano)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "evento_codigo",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 12,
+            "width": 6,
+            "height": 10
+          }
+        },
+        {
+          "widget": {
+            "name": "destaque_pescados",
+            "spec": {
+              "version": 1,
+              "widgetType": "text",
+              "encodings": {
+                "text": {
+                  "fields": [],
+                  "lines": [
+                    "**Destaque:** a categoria **Pescados Congelados** tem peso relevante no mix de receita de Santarém, refletindo a vocação pesqueira da região (ver Curva do pico)."
+                  ]
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 22,
+            "width": 12,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "eventos_monitorados",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "18197cb6",
+                  "fields": [
+                    {
+                      "name": "nome",
+                      "expression": "`nome`"
+                    },
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    },
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    },
+                    {
+                      "name": "confianca_data",
+                      "expression": "`confianca_data`"
+                    },
+                    {
+                      "name": "aviso_status",
+                      "expression": "`aviso_status`"
+                    },
+                    {
+                      "name": "aviso_data",
+                      "expression": "`aviso_data`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": true,
+                "title": {
+                  "value": "Eventos locais monitorados",
+                  "fields": []
+                },
+                "description": "Eventos locais de referência: Sairé e Círio de Santarém. A edição de 2026 do Círio de Santarém (29/11) consta como \"data a confirmar\" no calendário de próximos eventos."
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "nome",
+                    "format": {
+                      "mappings": [
+                        {
+                          "alias": "★ Sairé",
+                          "value": "Sairé"
+                        },
+                        {
+                          "alias": "★ Círio de Santarém",
+                          "value": "Círio de Santarém"
+                        }
+                      ],
+                      "type": "alias"
+                    }
+                  },
+                  {
+                    "fieldName": "categoria"
+                  },
+                  {
+                    "fieldName": "status"
+                  },
+                  {
+                    "fieldName": "confianca_data"
+                  },
+                  {
+                    "fieldName": "aviso_status"
+                  },
+                  {
+                    "fieldName": "aviso_data"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 25,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "clientes_segmento",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5c51a564",
+                  "fields": [
+                    {
+                      "name": "segmento",
+                      "expression": "`segmento`"
+                    },
+                    {
+                      "name": "sum(clientes_afetados)",
+                      "expression": "SUM(`clientes_afetados`)"
+                    },
+                    {
+                      "name": "sum(clientes_atendidos)",
+                      "expression": "SUM(`clientes_atendidos`)"
+                    },
+                    {
+                      "name": "sum(qtd_nao_atendida)",
+                      "expression": "SUM(`qtd_nao_atendida`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Clientes afetados por segmento"
+              },
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "segmento"
+                  },
+                  {
+                    "fieldName": "sum(clientes_afetados)"
+                  },
+                  {
+                    "fieldName": "sum(clientes_atendidos)"
+                  },
+                  {
+                    "fieldName": "sum(qtd_nao_atendida)",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 0,
+                        "type": "max"
+                      },
+                      "type": "number-plain"
+                    }
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 25,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "aviso_ficticio",
+            "spec": {
+              "version": 1,
+              "widgetType": "text",
+              "encodings": {
+                "text": {
+                  "fields": [],
+                  "lines": [
+                    "Dados fictícios, gerados para fins acadêmicos."
+                  ]
+                }
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 33,
+            "width": 12,
+            "height": 2
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "applyModeEnabled": false
+  }
+}

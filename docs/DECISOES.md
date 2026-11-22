@@ -93,3 +93,27 @@ As etapas são as do plano da gold (`PLANO_GOLD.md`), com o prefixo G.
 | G6 | `sql/93_testes_invariantes_gold.sql` faz 118 verificações nas 16 tabelas da gold, mais 16 de idempotência: grain e chave nula, cobertura do schema, integridade com as dimensões, reconciliações com a silver, regras do risco e do fator sazonal, `data_referencia` única, LGPD. No `estoque` (30/09) todas passam. | Além do que o plano lista, o teste recalcula a classe de risco a partir dos números da própria linha, compara a variação diária do estoque com a soma das 7 colunas de movimento, confere a série sem lacunas até a referência e exige que as linhas do risco sejam produtos elegíveis vezes CDs ativos (623 × 4 = 2.492). Essas regras são as que o painel e o modelo supõem. |
 | G6 | `sql/94_testes_snapshot_gold_2026-09-30.sql` guarda 75 números da entrega de 30/09, todos conferidos nas etapas 1 a 5. Fora dessa entrega, diz "não se aplica" e não confere nada. | Os valores de dinheiro e quantidade fracionada usam tolerância de 0,001. O `valor_realizado` (R$ 298.069.723,19) fica no snapshot do jeito que a gold calcula, sem corrigir a diferença de R$ 6,58 da G2. |
 | G6 | `ops.impressao_gold` guarda contagem e soma de `xxhash64` das 16 tabelas a cada execução do `sql/93`. A idempotência só é comparada a partir da segunda execução com a mesma entrega e a mesma data de referência. | Os mesmos moldes de `ops.impressao_silver`. A tabela `previsao_*`, gravada fora da pipeline, não entra, porque depende do treino. |
+
+Eventos locais confirmados pela Etapa 8 (analise_evento_regional)
+
+Data da revisão: 21/11/2026. Revisado por: Alberto (Integrante 3) e Yago (Integrante 2).
+
+Três eventos de abrangência cd saíram com status = efeito_confirmado:
+
+Evento	CD	Categoria	Ocorrências	Índice 14d (min–max)	Decisão
+aniversario_maraba	MAB	Doces e Chocolates	4	1,26 – 2,08	Mantido como efeito real
+saire	STM	Castanhas e Sementes	4	1,19 – 1,54	Mantido como efeito real
+expoama	MAB	Doces e Chocolates	4	1,44 – 1,80	Tratado como ruído estatístico
+Por que expoama foi descartado
+Só 4 ocorrências e volume de base baixo (15 a 38 un./dia), amostra pequena e sensível a variação aleatória.
+Confirmou em uma única categoria (Doces e Chocolates), sem relação de negócio evidente com uma feira de agropecuária (expoama é a Expo Amazônia / feira agropecuária de Marabá).
+Avaliação do grupo: o aumento de doces nessa janela é mais provável de ser coincidência de calendário (proximidade com outra data de consumo) do que efeito causal do evento.
+Por que aniversario_maraba e saire foram mantidos
+aniversario_maraba: aniversário de cidade com confraternização e venda de doces é uma hipótese de negócio plausível e consistente nos 4 anos (índice sempre > 1,25).
+saire: festividade regional de Santarém ligada a produtos regionais (castanhas e sementes) é consistente com o perfil da categoria.
+Impacto no dashboard (Etapa 9)
+O status salvo na tabela analise_evento_regional não foi alterado (os três continuam efeito_confirmado, pois é o resultado literal da fórmula do plano).
+No dashboard Calendário Regional, expoama é exibido com uma nota de cautela ("efeito estatístico não confirmado pela equipe: amostra pequena"), em vez de ser tratado com a mesma confiança que o Círio, aniversario_maraba e saire.
+Responsáveis
+
+Alberto (Integrante 3) — análise de eventos e dashboards. Yago (Integrante 2) — validação do negócio e da base de dados.
