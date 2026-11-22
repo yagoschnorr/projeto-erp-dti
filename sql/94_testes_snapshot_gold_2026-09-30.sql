@@ -33,6 +33,15 @@ WITH esperado(verificacao, esperado) AS (VALUES
   ('linhas: kpi_fornecedor', 102),
   ('linhas: fator_sazonal', 525),
   ('linhas: risco_ruptura', 2492),
+  ('linhas: saude_dados', 77),
+  ('linhas: analise_evento_regional', 1922),
+  ('linhas: perfil_evento_regional', 2675),
+  ('saude_dados: falhas', 0),
+  ('saude_dados: atencao', 0),
+  ('saude_dados: registrado', 3),
+  ('saude_dados: ok', 74),
+  ('analise_evento_regional: efeito_confirmado', 173),
+  ('analise_evento_regional: sem_efeito', 1749),
   ('dim_produto: ativo e estocável', 623),
   ('dim_produto: serviços', 3),
   ('dim_produto: sem fornecedor principal', 4),
@@ -110,6 +119,15 @@ obtido AS (
   UNION ALL SELECT 'linhas: kpi_fornecedor', count(*) FROM gold.kpi_fornecedor
   UNION ALL SELECT 'linhas: fator_sazonal', count(*) FROM gold.fator_sazonal
   UNION ALL SELECT 'linhas: risco_ruptura', count(*) FROM gold.risco_ruptura
+  UNION ALL SELECT 'linhas: saude_dados', count(*) FROM gold.saude_dados
+  UNION ALL SELECT 'linhas: analise_evento_regional', count(*) FROM gold.analise_evento_regional
+  UNION ALL SELECT 'linhas: perfil_evento_regional', count(*) FROM gold.perfil_evento_regional
+  UNION ALL SELECT 'saude_dados: falhas', count_if(status = 'falha') FROM gold.saude_dados
+  UNION ALL SELECT 'saude_dados: atencao', count_if(status = 'atencao') FROM gold.saude_dados
+  UNION ALL SELECT 'saude_dados: registrado', count_if(status = 'registrado') FROM gold.saude_dados
+  UNION ALL SELECT 'saude_dados: ok', count_if(status = 'ok') FROM gold.saude_dados
+  UNION ALL SELECT 'analise_evento_regional: efeito_confirmado', count_if(status = 'efeito_confirmado') FROM gold.analise_evento_regional
+  UNION ALL SELECT 'analise_evento_regional: sem_efeito', count_if(status = 'sem_efeito') FROM gold.analise_evento_regional
   UNION ALL SELECT 'dim_produto: ativo e estocável', count_if(ativo AND controla_estoque) FROM gold.dim_produto
   UNION ALL SELECT 'dim_produto: serviços', count_if(eh_servico) FROM gold.dim_produto
   UNION ALL SELECT 'dim_produto: sem fornecedor principal', count_if(fornecedor_principal_id IS NULL) FROM gold.dim_produto

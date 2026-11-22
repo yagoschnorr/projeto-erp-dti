@@ -33,6 +33,9 @@ t AS (
   UNION ALL SELECT 'kpi_fornecedor', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM gold.kpi_fornecedor
   UNION ALL SELECT 'fator_sazonal', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM gold.fator_sazonal
   UNION ALL SELECT 'risco_ruptura', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM gold.risco_ruptura
+  UNION ALL SELECT 'saude_dados', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM gold.saude_dados
+  UNION ALL SELECT 'analise_evento_regional', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM gold.analise_evento_regional
+  UNION ALL SELECT 'perfil_evento_regional', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM gold.perfil_evento_regional
 )
 SELECT current_timestamp(), p.extracao_mais_recente, p.data_referencia, t.tabela, t.linhas, coalesce(t.impressao, 0)
 FROM t CROSS JOIN p;
@@ -95,6 +98,9 @@ grain AS (
   UNION ALL SELECT 'kpi_fornecedor', count(*), count(DISTINCT struct(fornecedor_id)), count_if(fornecedor_id IS NULL) FROM gold.kpi_fornecedor
   UNION ALL SELECT 'fator_sazonal', count(*), count(DISTINCT struct(uf, categoria_id, evento_codigo, semana_relativa)), count_if(uf IS NULL OR categoria_id IS NULL OR evento_codigo IS NULL OR semana_relativa IS NULL) FROM gold.fator_sazonal
   UNION ALL SELECT 'risco_ruptura', count(*), count(DISTINCT struct(produto_id, cd_id)), count_if(produto_id IS NULL OR cd_id IS NULL) FROM gold.risco_ruptura
+  UNION ALL SELECT 'saude_dados', count(*), count(DISTINCT struct(grupo, checagem)), count_if(grupo IS NULL OR checagem IS NULL) FROM gold.saude_dados
+  UNION ALL SELECT 'analise_evento_regional', count(*), count(DISTINCT struct(evento_codigo, data_central, categoria_id, cd_id)), count_if(evento_codigo IS NULL OR data_central IS NULL OR categoria_id IS NULL OR cd_id IS NULL) FROM gold.analise_evento_regional
+  UNION ALL SELECT 'perfil_evento_regional', count(*), count(DISTINCT struct(evento_codigo, categoria_id, cd_id, semana_relativa)), count_if(evento_codigo IS NULL OR categoria_id IS NULL OR cd_id IS NULL OR semana_relativa IS NULL) FROM gold.perfil_evento_regional
 ),
 categorias AS (
   SELECT DISTINCT categoria_id FROM gold.dim_produto
@@ -310,6 +316,9 @@ regras AS (
   UNION ALL SELECT 'fator_sazonal: evento_ativo diferente de 2 ou mais categorias confirmadas', count_if(ativo <> (categorias_confirmadas >= 2)) FROM ativacao
   UNION ALL SELECT 'dim_produto: modelo com fornecedor mas sem fornecedor principal', count_if(fornecedor_principal_id IS NULL AND modelo_id IN (SELECT modelo_id FROM silver.fornecedor_produto)) FROM gold.dim_produto
   UNION ALL SELECT 'dim_calendario: UF sem cobertura do horizonte', count_if(ultimo_dia_do_calendario < date_add(data_referencia, 28)) FROM gold.dim_calendario
+  UNION ALL SELECT 'saude_dados: status fora das válidas', count_if(status NOT IN ('ok','falha','atencao','registrado')) FROM gold.saude_dados
+  UNION ALL SELECT 'analise_evento_regional: status fora das válidas', count_if(status NOT IN ('efeito_confirmado','sem_efeito','historico_insuficiente')) FROM gold.analise_evento_regional
+  UNION ALL SELECT 'perfil_evento_regional: semana_relativa fora de -3 a 1', count_if(semana_relativa NOT BETWEEN -3 AND 1) FROM gold.perfil_evento_regional
 ),
 corte AS (
   SELECT 'dim_produto' AS tabela, count_if(t.data_referencia IS NULL OR t.data_referencia <> r.data_referencia) AS divergentes FROM gold.dim_produto t CROSS JOIN ref r
@@ -328,6 +337,9 @@ corte AS (
   UNION ALL SELECT 'kpi_fornecedor', count_if(t.data_referencia IS NULL OR t.data_referencia <> r.data_referencia) FROM gold.kpi_fornecedor t CROSS JOIN ref r
   UNION ALL SELECT 'fator_sazonal', count_if(t.data_referencia IS NULL OR t.data_referencia <> r.data_referencia) FROM gold.fator_sazonal t CROSS JOIN ref r
   UNION ALL SELECT 'risco_ruptura', count_if(t.data_referencia IS NULL OR t.data_referencia <> r.data_referencia) FROM gold.risco_ruptura t CROSS JOIN ref r
+  UNION ALL SELECT 'saude_dados', count_if(t.data_referencia IS NULL OR t.data_referencia <> r.data_referencia) FROM gold.saude_dados t CROSS JOIN ref r
+  UNION ALL SELECT 'analise_evento_regional', count_if(t.data_referencia IS NULL OR t.data_referencia <> r.data_referencia) FROM gold.analise_evento_regional t CROSS JOIN ref r
+  UNION ALL SELECT 'perfil_evento_regional', count_if(t.data_referencia IS NULL OR t.data_referencia <> r.data_referencia) FROM gold.perfil_evento_regional t CROSS JOIN ref r
 )
 SELECT concat('grain: ', tabela) AS verificacao,
        CASE WHEN linhas = 0 THEN 1 ELSE (linhas - chaves_distintas) + chaves_nulas END AS problemas
