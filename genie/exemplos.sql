@@ -86,14 +86,28 @@ ORDER BY pct_ruptura_janela DESC;
 
 
 SELECT
-  d.segmento,
-  d.cidade,
-  d.uf,
-  count(DISTINCT CASE WHEN f.linhas_com_falta > 0 THEN f.cliente_id END) AS clientes_afetados,
-  sum(f.qtd_nao_atendida) AS qtd_nao_atendida
-FROM estoque.gold.fato_atendimento_cliente f
-JOIN estoque.gold.dim_cliente d ON d.cliente_id = f.cliente_id
-WHERE f.mes_completo
-  AND f.mes = (SELECT max(mes) FROM estoque.gold.fato_atendimento_cliente WHERE mes_completo)
-GROUP BY d.segmento, d.cidade, d.uf
-ORDER BY clientes_afetados DESC;
+  d.codigo,
+  d.produto,
+  d.cd_sigla,
+  d.classe_risco,
+  r.probabilidade_ruptura_28d,
+  r.faixa_probabilidade,
+  r.principais_fatores
+FROM estoque.gold.previsao_risco_ruptura r
+JOIN estoque.gold.risco_ruptura d
+  ON d.produto_id = r.produto_id AND d.cd_id = r.cd_id
+WHERE r.faixa_probabilidade = 'alta'
+  AND d.classe_risco <> 'SEM GIRO'
+ORDER BY r.probabilidade_ruptura_28d DESC;
+
+
+SELECT
+  categoria_id,
+  cd_id,
+  semana_inicio,
+  qtd_prevista,
+  qtd_prevista_inferior,
+  qtd_prevista_superior
+FROM estoque.gold.previsao_demanda
+ORDER BY categoria_id, cd_id, semana_inicio;
+

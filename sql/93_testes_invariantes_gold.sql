@@ -36,6 +36,8 @@ t AS (
   UNION ALL SELECT 'saude_dados', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM gold.saude_dados
   UNION ALL SELECT 'analise_evento_regional', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM gold.analise_evento_regional
   UNION ALL SELECT 'perfil_evento_regional', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM gold.perfil_evento_regional
+  UNION ALL SELECT 'serie_demanda_semanal', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM gold.serie_demanda_semanal
+  UNION ALL SELECT 'risco_ruptura_historico', count(*), sum(CAST(xxhash64(*) AS DECIMAL(38,0))) FROM gold.risco_ruptura_historico
 )
 SELECT current_timestamp(), p.extracao_mais_recente, p.data_referencia, t.tabela, t.linhas, coalesce(t.impressao, 0)
 FROM t CROSS JOIN p;
@@ -101,6 +103,10 @@ grain AS (
   UNION ALL SELECT 'saude_dados', count(*), count(DISTINCT struct(grupo, checagem)), count_if(grupo IS NULL OR checagem IS NULL) FROM gold.saude_dados
   UNION ALL SELECT 'analise_evento_regional', count(*), count(DISTINCT struct(evento_codigo, data_central, categoria_id, cd_id)), count_if(evento_codigo IS NULL OR data_central IS NULL OR categoria_id IS NULL OR cd_id IS NULL) FROM gold.analise_evento_regional
   UNION ALL SELECT 'perfil_evento_regional', count(*), count(DISTINCT struct(evento_codigo, categoria_id, cd_id, semana_relativa)), count_if(evento_codigo IS NULL OR categoria_id IS NULL OR cd_id IS NULL OR semana_relativa IS NULL) FROM gold.perfil_evento_regional
+  UNION ALL SELECT 'serie_demanda_semanal', count(*), count(DISTINCT struct(categoria_id, cd_id, semana_inicio)), count_if(categoria_id IS NULL OR cd_id IS NULL OR semana_inicio IS NULL) FROM gold.serie_demanda_semanal
+  UNION ALL SELECT 'risco_ruptura_historico', count(*), count(DISTINCT struct(produto_id, cd_id, data_foto)), count_if(produto_id IS NULL OR cd_id IS NULL OR data_foto IS NULL) FROM gold.risco_ruptura_historico
+  UNION ALL SELECT 'previsao_demanda', count(*), count(DISTINCT struct(categoria_id, cd_id, semana_inicio)), count_if(categoria_id IS NULL OR cd_id IS NULL OR semana_inicio IS NULL) FROM gold.previsao_demanda
+  UNION ALL SELECT 'previsao_risco_ruptura', count(*), count(DISTINCT struct(produto_id, cd_id)), count_if(produto_id IS NULL OR cd_id IS NULL) FROM gold.previsao_risco_ruptura
 ),
 categorias AS (
   SELECT DISTINCT categoria_id FROM gold.dim_produto
@@ -142,6 +148,11 @@ orfaos AS (
   UNION ALL SELECT 'dim_cliente.municipio_id', count(*) FROM gold.dim_cliente f LEFT ANTI JOIN gold.dim_municipio d ON f.municipio_id = d.municipio_id WHERE f.municipio_id IS NOT NULL
   UNION ALL SELECT 'dim_fornecedor.municipio_id', count(*) FROM gold.dim_fornecedor f LEFT ANTI JOIN gold.dim_municipio d ON f.municipio_id = d.municipio_id WHERE f.municipio_id IS NOT NULL
   UNION ALL SELECT 'dim_cd.municipio_id', count(*) FROM gold.dim_cd f LEFT ANTI JOIN gold.dim_municipio d ON f.municipio_id = d.municipio_id WHERE f.municipio_id IS NOT NULL
+  UNION ALL SELECT 'serie_demanda_semanal.categoria_id', count(*) FROM gold.serie_demanda_semanal f LEFT ANTI JOIN categorias d ON f.categoria_id = d.categoria_id
+  UNION ALL SELECT 'serie_demanda_semanal.cd_id', count(*) FROM gold.serie_demanda_semanal f LEFT ANTI JOIN gold.dim_cd d ON f.cd_id = d.cd_id
+  UNION ALL SELECT 'risco_ruptura_historico.produto_id', count(*) FROM gold.risco_ruptura_historico f LEFT ANTI JOIN gold.dim_produto d ON f.produto_id = d.produto_id
+  UNION ALL SELECT 'risco_ruptura_historico.cd_id', count(*) FROM gold.risco_ruptura_historico f LEFT ANTI JOIN gold.dim_cd d ON f.cd_id = d.cd_id
+  UNION ALL SELECT 'risco_ruptura_historico.categoria_id', count(*) FROM gold.risco_ruptura_historico f LEFT ANTI JOIN categorias d ON f.categoria_id = d.categoria_id
 ),
 saldo AS (
   SELECT produto_id, cd_id, sum(estoque_fisico) AS fisico
@@ -348,6 +359,7 @@ UNION ALL SELECT concat('tabela da gold fora do teste de grain: ', t.table_name)
   FROM information_schema.tables t
   WHERE t.table_schema = 'gold'
     AND NOT startswith(t.table_name, '__materialization_')
+    AND NOT startswith(t.table_name, 'event_log_')
     AND t.table_name NOT IN (SELECT tabela FROM grain)
 UNION ALL SELECT concat('integridade: ', relacao), orfaos FROM orfaos
 UNION ALL SELECT concat('reconciliação: ', verificacao), problemas FROM reconciliacao

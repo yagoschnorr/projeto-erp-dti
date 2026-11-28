@@ -3,7 +3,8 @@
 ## Escopo e tabelas
 Este espaço só tem tabelas da camada `gold`: `risco_ruptura`, `dim_produto`, `dim_cd`, `dim_fornecedor`,
 `dim_calendario`, `fato_compras_abertas`, `kpi_fornecedor`, `fato_contas_pagar`, `analise_evento_regional`,
-`perfil_evento_regional`, `fator_sazonal`, `dim_evento_regional`, `fato_atendimento_cliente`, `dim_cliente`.
+`perfil_evento_regional`, `fator_sazonal`, `dim_evento_regional`, `fato_atendimento_cliente`, `dim_cliente`,
+`previsao_risco_ruptura`, `previsao_demanda`.
 
 ## "Hoje" e datas
 - "Hoje" é sempre `data_referencia`, nunca a data do sistema.
@@ -55,6 +56,16 @@ Este espaço só tem tabelas da camada `gold`: `risco_ruptura`, `dim_produto`, `
   `data_referencia`, para a UF ou CD perguntado.
 - A curva de intensidade de um evento vem de `perfil_evento_regional`, pela coluna `fator` por
   `semana_relativa` (de -3 a 1, onde 0 é a semana do evento).
+
+## Probabilidade de ruptura (modelo)
+- A probabilidade de ruptura em 28 dias vem de `previsao_risco_ruptura` (`probabilidade_ruptura_28d`),
+  por produto x CD na foto atual. Ela **complementa** a `classe_risco` e não a substitui.
+- "Alta probabilidade", sem outra qualificação, é `faixa_probabilidade = 'alta'`, ou seja, probabilidade
+  igual ou maior que o `limiar` da tabela.
+- "Por que o modelo acha que rompe" vem da coluna `principais_fatores`, sem recalcular importâncias.
+- Ao citar a probabilidade, mostre também a `classe_risco` quando as duas discordarem.
+- A previsão de demanda semanal por categoria x CD vem de `previsao_demanda` (`qtd_prevista`, com
+  limites `qtd_prevista_inferior` e `qtd_prevista_superior`), para as 4 semanas seguintes à `origem_treino`.
 
 ## Privacidade de clientes
 - Nunca peça nem exiba documento, CPF, CNPJ, e-mail ou telefone de cliente. Essas colunas não

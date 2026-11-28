@@ -49,7 +49,7 @@
       "displayName": "Risco de ruptura",
       "queryLines": [
         "SELECT\n",
-        "  data_referencia,\n",
+        "  r.data_referencia,\n",
         "  codigo,\n",
         "  produto,\n",
         "  CONCAT(codigo, ' - ', produto) AS produto_codigo,\n",
@@ -67,11 +67,15 @@
         "  data_prevista_ruptura,\n",
         "  dias_ate_ruptura,\n",
         "  proxima_chegada_data,\n",
-        "  proxima_chegada_qtd\n",
+        "  proxima_chegada_qtd,\n",
+        "  p.probabilidade_ruptura_28d,\n",
+        "  p.faixa_probabilidade\n",
         "FROM\n",
-        "  estoque.gold.risco_ruptura\n",
+        "  estoque.gold.risco_ruptura r\n",
+        "LEFT JOIN estoque.gold.previsao_risco_ruptura p\n",
+        "  ON p.produto_id = r.produto_id AND p.cd_id = r.cd_id\n",
         "WHERE\n",
-        "  classe_risco <> 'SEM GIRO'\n",
+        "  r.classe_risco <> 'SEM GIRO'\n",
         "ORDER BY\n",
         "  CASE classe_risco\n",
         "    WHEN 'CRÍTICO' THEN 1\n",
@@ -103,6 +107,11 @@
           "displayName": "Itens baixos",
           "description": "",
           "expression": "COUNT_IF(classe_risco = 'BAIXO')"
+        },
+        {
+          "displayName": "Probabilidade alta (modelo)",
+          "description": "Pares com probabilidade alta pelo modelo do notebook 21; complementa a classe, não a substitui.",
+          "expression": "COUNT_IF(faixa_probabilidade = 'alta')"
         }
       ]
     },
@@ -905,6 +914,14 @@
                     {
                       "name": "motivo_risco",
                       "expression": "`motivo_risco`"
+                    },
+                    {
+                      "name": "probabilidade_ruptura_28d",
+                      "expression": "`probabilidade_ruptura_28d`"
+                    },
+                    {
+                      "name": "faixa_probabilidade",
+                      "expression": "`faixa_probabilidade`"
                     }
                   ],
                   "disaggregated": true
@@ -1074,6 +1091,22 @@
                       "type": "number-currency"
                     },
                     "displayName": "Valor em risco"
+                  },
+                  {
+                    "fieldName": "probabilidade_ruptura_28d",
+                    "format": {
+                      "abbreviation": "none",
+                      "decimalPlaces": {
+                        "places": 3,
+                        "type": "exact"
+                      },
+                      "type": "number-plain"
+                    },
+                    "displayName": "Prob. ruptura (28d)"
+                  },
+                  {
+                    "fieldName": "faixa_probabilidade",
+                    "displayName": "Faixa prob."
                   },
                   {
                     "fieldName": "motivo_risco",

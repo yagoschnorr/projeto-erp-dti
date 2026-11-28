@@ -545,3 +545,114 @@ def test_motivo_so_cita_o_evento_com_fator_alto_e_o_fornecedor_com_atraso(spark)
         atraso_mediano_fornecedor_dias=0.4,
     )
     assert "fornecedor atrasa" not in sem_atraso
+
+
+from utilities.regras_historico import (
+    base_diaria,
+    com_rotulos,
+    compras_abertas_nas_fotos,
+    demanda_historica,
+    elegiveis,
+    janelas_na_base,
+    medidas_fornecedor,
+    observacoes_nas_fotos,
+)
+
+H_FOTO = date(2026, 6, 1)
+CAMPOS_FOTO = (
+    "estoque_final",
+    "demanda_28d",
+    "demanda_91d",
+    "desvio_dia_91d",
+    "cv_91d",
+    "razao_28d_91d",
+    "dias_desde_ultima_venda",
+    "demanda_base_dia",
+    "dias_sem_estoque_28d",
+)
+
+
+def historico_razao_e_vendas(spark, ate):
+    estoque, vendas = [], []
+    dia = H_FOTO - timedelta(days=120)
+    while dia <= ate:
+        offset = (dia - H_FOTO).days
+        estoque.append((1, 1, dia, 1, "PA", float(10 + abs(offset) % 7), 3.0))
+        vendas.append((1, 1, dia, float(1 + offset % 5)))
+        dia += timedelta(days=1)
+    e = spark.createDataFrame(
+        estoque,
+        "produto_id long, cd_id long, dia date, categoria_id long, uf string, estoque_final double, qtd_saida_venda double",
+    )
+    v = spark.createDataFrame(vendas, "produto_id long, cd_id long, dia date, qtd_pedida double")
+    return e, v
+
+
+def historico_fatores(spark):
+    return spark.createDataFrame(
+        [("PA", 1, H_FOTO, H_FOTO - timedelta(days=i), 1.0) for i in range(28)],
+        "uf string, categoria_id long, data_foto date, dia date, f double",
+    )
+
+
+def foto_historica(spark, ate):
+    e, v = historico_razao_e_vendas(spark, ate)
+    janelas = janelas_na_base(base_diaria(e, v))
+    datas = spark.createDataFrame([(H_FOTO, True)], "data_foto date, eh_foto_atual boolean")
+    obs = com_rotulos(elegiveis(observacoes_nas_fotos(janelas, datas)))
+    return demanda_historica(obs, historico_fatores(spark)).first()
+
+
+def test_foto_historica_nao_usa_fatos_posteriores_ao_dia(spark):
+    completo = foto_historica(spark, H_FOTO + timedelta(days=30))
+    ate_a_foto = foto_historica(spark, H_FOTO)
+    assert ate_a_foto.janela_completa is False
+    assert completo.janela_completa is True
+    for campo in CAMPOS_FOTO:
+        assert getattr(completo, campo) == pytest.approx(getattr(ate_a_foto, campo)), campo
+
+
+def test_medidas_do_fornecedor_na_foto_ignoram_recebimento_posterior(spark):
+    recebimentos = spark.createDataFrame(
+        [
+            (1, H_FOTO - timedelta(days=20), -1.0, "2026-04-01 08:00:00"),
+            (1, H_FOTO - timedelta(days=10), 2.0, "2026-05-01 08:00:00"),
+            (1, H_FOTO + timedelta(days=10), 90.0, "2026-05-01 08:00:00"),
+        ],
+        "fornecedor_id long, dia_recebimento date, dias_atraso double, data_aprovacao_local string",
+    )
+    datas = spark.createDataFrame([(H_FOTO, True)], "data_foto date, eh_foto_atual boolean")
+    por_fornecedor, _ = medidas_fornecedor(recebimentos, datas)
+    r = por_fornecedor.first()
+    assert float(r.atraso_mediano_dias) == pytest.approx(0.5)
+    assert float(r.pct_no_prazo) == pytest.approx(0.5)
+
+
+def test_compra_aberta_na_foto_conta_recebimento_posterior_e_ignora_cancelado(spark):
+    itens = spark.createDataFrame(
+        [
+            (10, 1, 1, 1, 5.0, date(2026, 5, 20), "2026-05-01 08:00:00", True, "purchase"),
+            (11, 1, 2, 1, 7.0, date(2026, 5, 25), "2026-05-02 08:00:00", True, "cancel"),
+            (12, 2, 3, 1, 8.0, date(2026, 7, 1), "2026-06-15 08:00:00", True, "purchase"),
+            (13, 3, 1, 1, 0.0, date(2026, 5, 30), "2026-05-03 08:00:00", True, "purchase"),
+        ],
+        "item_compra_id long, fornecedor_id long, produto_id long, cd_id long, qtd_pendente double, "
+        "dia_previsto date, data_aprovacao_local string, eh_confirmado boolean, estado string",
+    )
+    movimentos = spark.createDataFrame(
+        [
+            (10, date(2026, 6, 10), 20.0, "compra_recebida", True),
+            (10, date(2026, 6, 3), 1.0, "compra_recebida", False),
+            (11, date(2026, 6, 5), 50.0, "compra_recebida", True),
+            (13, date(2026, 6, 2), 30.0, "transferencia_recebida", True),
+        ],
+        "item_compra_id long, dia_movimento date, quantidade double, tipo_movimento string, afeta_estoque boolean",
+    )
+    datas = spark.createDataFrame(
+        [(date(2026, 6, 1), True), (date(2026, 6, 30), True)], "data_foto date, eh_foto_atual boolean"
+    )
+    r = compras_abertas_nas_fotos(itens, movimentos, datas)
+    em_m = {x.item_compra_id: float(x.qtd_aberta) for x in r.where("data_foto = date '2026-06-01'").collect()}
+    em_fim = {x.item_compra_id: float(x.qtd_aberta) for x in r.where("data_foto = date '2026-06-30'").collect()}
+    assert em_m == {10: 25.0}
+    assert em_fim == {10: 5.0, 12: 8.0}
