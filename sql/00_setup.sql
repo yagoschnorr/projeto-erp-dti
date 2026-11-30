@@ -8,6 +8,8 @@ CREATE VOLUME IF NOT EXISTS estoque.bronze.erp_raw COMMENT 'Arquivos da extraç�
 
 CREATE SCHEMA IF NOT EXISTS estoque.ops COMMENT 'Controle da pipeline: registros barrados pela limpeza (quarantine), checagens de qualidade e configuração de segurança.';
 
+CREATE SCHEMA IF NOT EXISTS estoque.models COMMENT 'Modelos de ML registrados no Unity Catalog (previsão de demanda).';
+
 CREATE VOLUME IF NOT EXISTS estoque.bronze.referencias COMMENT 'Dados públicos de referência que não vêm do ERP, como a lista de municípios do IBGE. Uma pasta por versão.';
 
 CREATE TABLE IF NOT EXISTS estoque.ops.config_seguranca COMMENT 'Salt usado nos hashes de dados pessoais. Acesso restrito ao dono do catálogo.' AS SELECT sha2(concat(uuid(), uuid()), 256) AS salt;
