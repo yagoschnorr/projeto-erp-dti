@@ -104,6 +104,9 @@ As etapas são as do plano da gold (`PLANO_GOLD.md`), com o prefixo G.
 | G14 | As quatro tabelas novas seguem a convenção de tags: `contem_pii = nao` em todas; a série e a foto histórica nascem com `camada = gold` e `dominio = historico` na definição da pipeline, e as previsões recebem `camada = gold` e `dominio = demanda/risco` pelo `sql/11_tags_gold.sql`. | Materialized views de pipeline não aceitam `ALTER ... SET TBLPROPERTIES`: a tag delas entra na definição (`historico.py`) e vale a partir do refresh. O 11 roda só para as tabelas dos notebooks 20 e 21. |
 | G14 | O 93 cobre as quatro tabelas novas no grain e nas checagens de integridade; as tabelas internas `event_log_*` da pipeline ficam isentas da checagem de completude, como as `__materialization_*`. | Sem a isenção, os event logs (não são tabelas de negócio) quebrariam o teste em qualquer execução. As previsões ficam fora da idempotência por serem gravadas por notebook, mas dentro do grain e do snapshot 94. |
 | G15 | Fechamento da gold: 93 e 94 passam com as 4 tabelas novas (11.310 / 318.464 / 232 / 1.807 linhas), o dicionário delas está em `docs/DICIONARIO_GOLD.md`, o Genie ganhou as regras e exemplos das previsões, e o MLflow guarda os 6 runs e o modelo final. | Falta só o que não sai do repositório: acrescentar `previsao_risco_ruptura` e `previsao_demanda` às tabelas do espaço Genie na interface, e publicar o painel depois das mudanças no Ranking. |
+| G16 | Busca automatizada no lugar da grade manual do notebook 21 (2026-11-29): 32 tentativas (HistGB ×24, RegLog ×3, RF ×2, ET ×2, features extras ×1) com seleção na validação temporal do corte_3, mais 5 features point-in-time de histórico de ruptura por produto×CD (`rupturas_91d`, `rupturas_182d`, `n_fotos_91d`, `dias_desde_ultima_ruptura`, `rompeu_foto_anterior`; a ruptura da foto t' só entra a partir de t'+28d). Vencedor: HistGB `learning_rate` 0,05, 31 folhas, 200 iterações, `min_samples_leaf` 40, L2 1,0. AUC-ROC médio 0,7976 nos 3 cortes (baseline 0,7913), AUC-PR 0,5586 (baseline ~0,537), precisão 40–44% e recall 65–74% no limiar. Notebook 21 em v2.0 com a métrica `aucroc_teste` nova. | O AutoML do Databricks (`databricks.automl`) exige cluster com Databricks Runtime ML; o workspace é serverless, então a busca automatizada rodou na sessão, com log no experimento projeto-erp-dti-risco (run `automl_hist_gb_v2_historico`). A meta pedida de AUC ≥ 0,85 não é alcançável com os dados atuais: a busca saturou em ~0,81 e o limite é estrutural do sinal disponível, não de ajuste — RF, ET e features extras não superaram o HistGB. |
+| G16 | Investigação de dados diários: 17 features diárias point-in-time de `fato_estoque_diario` (janelas de 7/28/91 dias terminando na véspera da foto, via `UNIX_DATE` RANGE no Spark) ficaram fora do modelo. | No corte_3 o ganho foi marginal (AUC-ROC 0,8089 vs 0,8083; AUC-PR 0,5704 vs 0,5688): as agregações semanais do histórico já extraem o sinal disponível. `fato_compras_abertas` é um retrato do estado atual, sem histórico por foto, então as datas previstas por linha só servem para a foto atual — o que o histórico da Etapa 11 já cobre. |
+| G16 | Deploy do modelo: wrapper pyfunc que serve `probabilidade_ruptura_28d` (não rótulo 0/1) validado em ambiente limpo (uv, dependências instaladas do zero) e registrado no Unity Catalog como `estoque.models.risco_ruptura` v1 (schema `estoque.models` criado para modelos). Endpoint de serving `risco_ruptura`: CPU Small, scale-to-zero habilitado; teste com linhas reais devolveu as mesmas probabilidades da validação em 0,2s. | O flavor sklearn puro serviria classe (0/1); o painel e o `previsao_risco_ruptura` usam probabilidade, então o wrapper mantém serving e treino coerentes. Scale-to-zero evita custo ocioso (primeira chamada após inatividade leva ~30–60s). URL de invocação: `https://dbc-d212a146-1aea.cloud.databricks.com/serving-endpoints/risco_ruptura/invocations`. |
 
 Eventos locais confirmados pela Etapa 8 (analise_evento_regional)
 
@@ -128,3 +131,32 @@ No dashboard Calendário Regional, expoama é exibido com uma nota de cautela ("
 Responsáveis
 
 Alberto (Integrante 3) — análise de eventos e dashboards. Yago (Integrante 2) — validação do negócio e da base de dados.
+
+## Como usar o modelo de risco de ruptura (G16)
+
+Modelo: `estoque.models.risco_ruptura` v1 no Unity Catalog (schema `estoque.models`), servido no endpoint `risco_ruptura` (CPU Small, scale-to-zero). Run de origem no experimento `projeto-erp-dti-risco`: `automl_hist_gb_v2_historico_serving`.
+
+**Entrada.** 1 linha por produto × CD com as 35 features do notebook 21 (29 numéricas + 5 de histórico de ruptura + `categoria_id` e `cd_id`). Valores ausentes vão como `null` (o modelo imputa como no treino); `NaN` não é JSON válido e a chamada falha.
+
+**Saída.** `{"predictions": [{"probabilidade_ruptura_28d": 0.1106}, ...]}` — probabilidade de o estoque físico zerar em até 28 dias a partir da foto.
+
+**De dentro do Databricks (Python):**
+
+```python
+from mlflow.deployments import get_deploy_client
+
+cliente = get_deploy_client("databricks")
+registros = [
+    {"mes": 11, "semana_ano": 48, "estoque_foto": 640.0, "cobertura_dias": 14.1, ...
+     "categoria_id": "25", "cd_id": "1"},  # 35 colunas; ausentes como None
+]
+res = cliente.predict(endpoint="risco_ruptura", inputs={"dataframe_records": registros})
+```
+
+**De fora (REST):** `POST https://dbc-d212a146-1aea.cloud.databricks.com/serving-endpoints/risco_ruptura/invocations` com header `Authorization: Bearer <token>` (token pessoal do Databricks) e corpo `{"dataframe_records": [{...}]}` no mesmo formato.
+
+**Faixas e limiar.** O endpoint devolve só a probabilidade. O limiar de alerta (maior precisão com recall de ao menos 70% na validação do último corte) e as faixas alta/média/baixa são aplicados pelo notebook 21 ao gravar `gold.previsao_risco_ruptura` (prob ≥ limiar: alta; ≥ metade do limiar: média; abaixo: baixa). Quem chama o endpoint aplica o próprio critério.
+
+**Cold start.** Com scale-to-zero, a primeira chamada após inatividade leva ~30–60s; as seguintes respondem em décimos de segundo.
+
+**Uso batch.** Para o uso principal (foto semanal), não é preciso chamar o endpoint: o notebook 21 grava `gold.previsao_risco_ruptura` e o painel Risco de Ruptura já mostra a probabilidade e a faixa no Ranking. O endpoint serve para consultas pontuais e integrações externas.
