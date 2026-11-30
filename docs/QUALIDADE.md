@@ -120,6 +120,18 @@ E estas `expect_or_drop` barram linhas para a quarantine:
 | `notebooks/90_simular_entrega_incremental` | 15 de 15: só as 5 linhas novas lidas; Teresina-PI, Capanema-PR e Macapá-AP reconhecidas; "Cidade Inventada" em `ops.cidade_nao_reconhecida`; 25 tabelas sem mudança |
 | 91 e 92 no `estoque_teste` depois da entrega incremental | 98 com 0 problemas; snapshot "não se aplica" |
 
+## Qualidade da gold (Etapas 11 a 15)
+
+| Camada de proteção | Onde fica | Último resultado (entrega de 30/09) |
+| --- | --- | --- |
+| `sql/93_testes_invariantes_gold.sql` | grain de 23 tabelas (chave única e não nula), integridade referencial, reconciliações com a silver, regras de risco, corte de `data_referencia` e checagens LGPD; idempotência por impressão em `ops.impressao_gold` | 0 problemas; as duas tabelas de previsão entram no grain e nas checagens, mas ficam fora da idempotência porque são gravadas por notebook, não pela pipeline |
+| `sql/94_testes_snapshot_gold_2026-09-30.sql` | números da entrega de 30/09 | 0 divergências, incluindo as 4 tabelas novas: `serie_demanda_semanal` 11.310, `risco_ruptura_historico` 318.464, `previsao_demanda` 232 e `previsao_risco_ruptura` 1.807 linhas |
+| CHECK dos notebooks 20 e 21 | contagem impressa ao gravar cada tabela de previsão | 232 pares categoria × CD nas 4 semanas seguintes; 1.807 pares produto × CD (676 alta, 492 média, 639 baixa) |
+| `sql/95_acerto_regra_risco.sql` | acerto da `classe_risco` nas fotos com janela completa, por ano | precisão 32–34%, recall 60–63%, estável nos 4 anos |
+| `tests/unit/test_regras_gold.py` | regras do histórico e testes de vazamento de dados | todos passando |
+
+A série semanal e a foto histórica são materialized views da pipeline, com as tags `camada`, `dominio` e `contem_pii` na própria definição (`transformations/gold/historico.py`). As tabelas de previsão são tabelas comuns dos notebooks 20 e 21 e recebem as mesmas tags pelo `sql/11_tags_gold.sql`.
+
 ## O que fazer quando algo falha
 
 1. **Expectation `expect_or_fail` ou checagem `ops.dq_*`:** a pipeline para na tabela. Abra a tabela `ops.dq_*` (ou a expectation no grafo) para ver quantas linhas divergem e investigue a causa na bronze. Não afrouxe a regra para passar: se a regra estiver errada, registre a decisão em `docs/DECISOES.md`.

@@ -36,6 +36,10 @@ WITH esperado(verificacao, esperado) AS (VALUES
   ('linhas: saude_dados', 77),
   ('linhas: analise_evento_regional', 1922),
   ('linhas: perfil_evento_regional', 2675),
+  ('linhas: serie_demanda_semanal', 11310),
+  ('linhas: risco_ruptura_historico', 318464),
+  ('linhas: previsao_demanda', 232),
+  ('linhas: previsao_risco_ruptura', 1807),
   ('saude_dados: falhas', 0),
   ('saude_dados: atencao', 0),
   ('saude_dados: registrado', 3),
@@ -122,6 +126,10 @@ obtido AS (
   UNION ALL SELECT 'linhas: saude_dados', count(*) FROM gold.saude_dados
   UNION ALL SELECT 'linhas: analise_evento_regional', count(*) FROM gold.analise_evento_regional
   UNION ALL SELECT 'linhas: perfil_evento_regional', count(*) FROM gold.perfil_evento_regional
+  UNION ALL SELECT 'linhas: serie_demanda_semanal', count(*) FROM gold.serie_demanda_semanal
+  UNION ALL SELECT 'linhas: risco_ruptura_historico', count(*) FROM gold.risco_ruptura_historico
+  UNION ALL SELECT 'linhas: previsao_demanda', count(*) FROM gold.previsao_demanda
+  UNION ALL SELECT 'linhas: previsao_risco_ruptura', count(*) FROM gold.previsao_risco_ruptura
   UNION ALL SELECT 'saude_dados: falhas', count_if(status = 'falha') FROM gold.saude_dados
   UNION ALL SELECT 'saude_dados: atencao', count_if(status = 'atencao') FROM gold.saude_dados
   UNION ALL SELECT 'saude_dados: registrado', count_if(status = 'registrado') FROM gold.saude_dados
