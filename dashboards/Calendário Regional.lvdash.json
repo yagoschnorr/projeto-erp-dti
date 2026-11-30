@@ -634,29 +634,6 @@
             "width": 6,
             "height": 10
           }
-        },
-        {
-          "widget": {
-            "name": "aviso_ficticio",
-            "spec": {
-              "version": 1,
-              "widgetType": "text",
-              "encodings": {
-                "text": {
-                  "fields": [],
-                  "lines": [
-                    "Dados fictícios, gerados para fins acadêmicos."
-                  ]
-                }
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 32,
-            "width": 12,
-            "height": 2
-          }
         }
       ],
       "pageType": "PAGE_TYPE_CANVAS",
@@ -1268,29 +1245,6 @@
             "y": 25,
             "width": 6,
             "height": 8
-          }
-        },
-        {
-          "widget": {
-            "name": "aviso_ficticio",
-            "spec": {
-              "version": 1,
-              "widgetType": "text",
-              "encodings": {
-                "text": {
-                  "fields": [],
-                  "lines": [
-                    "Dados fictícios, gerados para fins acadêmicos."
-                  ]
-                }
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 33,
-            "width": 12,
-            "height": 2
           }
         },
         {
@@ -2169,29 +2123,6 @@
             "width": 6,
             "height": 8
           }
-        },
-        {
-          "widget": {
-            "name": "aviso_ficticio",
-            "spec": {
-              "version": 1,
-              "widgetType": "text",
-              "encodings": {
-                "text": {
-                  "fields": [],
-                  "lines": [
-                    "Dados fictícios, gerados para fins acadêmicos."
-                  ]
-                }
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 33,
-            "width": 12,
-            "height": 2
-          }
         }
       ],
       "pageType": "PAGE_TYPE_CANVAS",
@@ -2944,29 +2875,6 @@
             "y": 25,
             "width": 6,
             "height": 8
-          }
-        },
-        {
-          "widget": {
-            "name": "aviso_ficticio",
-            "spec": {
-              "version": 1,
-              "widgetType": "text",
-              "encodings": {
-                "text": {
-                  "fields": [],
-                  "lines": [
-                    "Dados fictícios, gerados para fins acadêmicos."
-                  ]
-                }
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 33,
-            "width": 12,
-            "height": 2
           }
         }
       ],
@@ -3724,29 +3632,6 @@
             "y": 25,
             "width": 6,
             "height": 8
-          }
-        },
-        {
-          "widget": {
-            "name": "aviso_ficticio",
-            "spec": {
-              "version": 1,
-              "widgetType": "text",
-              "encodings": {
-                "text": {
-                  "fields": [],
-                  "lines": [
-                    "Dados fictícios, gerados para fins acadêmicos."
-                  ]
-                }
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 33,
-            "width": 12,
-            "height": 2
           }
         }
       ],

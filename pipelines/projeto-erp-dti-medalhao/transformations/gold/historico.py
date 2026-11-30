@@ -1,23 +1,7 @@
-import sys
-
 from pyspark import pipelines as dp
 from pyspark.sql import functions as F
 
-RAIZ_PIPELINE = "/Workspace/Users/carlossilvaaeduuu@gmail.com/projeto-erp-dti/pipelines/projeto-erp-dti-medalhao"
-try:
-    from utilities.parametros_gold import PRIMEIRA_FOTO
-except ModuleNotFoundError:
-    sys.path.insert(0, RAIZ_PIPELINE)
-    from utilities.parametros_gold import PRIMEIRA_FOTO
-
-if not hasattr(dp, "expect_all_or_fail"):
-
-    def _expectation_inerte(*_args, **_kwargs):
-        return lambda funcao: funcao
-
-    for _nome in ("expect", "expect_or_drop", "expect_or_fail", "expect_all", "expect_all_or_drop", "expect_all_or_fail"):
-        setattr(dp, _nome, _expectation_inerte)
-
+from utilities.parametros_gold import PRIMEIRA_FOTO
 from utilities.regras_gold import classificar, fator_diario, projetar_estoque
 from utilities.regras_historico import (
     CHAVE,
@@ -36,15 +20,8 @@ from utilities.regras_historico import (
     versoes_do_fator,
 )
 
-def _conf(chave, padrao):
-    try:
-        return spark.conf.get(chave)
-    except Exception:
-        return padrao
-
-
-CAT = _conf("projeto_erp.catalogo", "estoque")
-INICIO_OPERACAO = _conf("projeto_erp.inicio_operacao", "2022-12-31")
+CAT = spark.conf.get("projeto_erp.catalogo")
+INICIO_OPERACAO = spark.conf.get("projeto_erp.inicio_operacao")
 
 PROPRIEDADES = {"camada": "gold", "dominio": "historico", "contem_pii": "nao"}
 

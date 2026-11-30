@@ -1,5 +1,3 @@
-
-
 SELECT
   codigo,
   produto,
@@ -83,6 +81,20 @@ FROM estoque.gold.analise_evento_regional
 WHERE evento_codigo = 'semana_santa'
 GROUP BY cd_sigla, uf, year(data_central)
 ORDER BY pct_ruptura_janela DESC;
+
+
+SELECT
+  d.segmento,
+  d.cidade,
+  d.uf,
+  count(DISTINCT CASE WHEN f.linhas_com_falta > 0 THEN f.cliente_id END) AS clientes_afetados,
+  sum(f.qtd_nao_atendida) AS qtd_nao_atendida
+FROM estoque.gold.fato_atendimento_cliente f
+JOIN estoque.gold.dim_cliente d ON d.cliente_id = f.cliente_id
+WHERE f.mes_completo
+  AND f.mes = (SELECT max(mes) FROM estoque.gold.fato_atendimento_cliente WHERE mes_completo)
+GROUP BY d.segmento, d.cidade, d.uf
+ORDER BY clientes_afetados DESC;
 
 
 SELECT

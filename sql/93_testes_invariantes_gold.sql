@@ -79,6 +79,40 @@ SELECT CASE
        END AS idempotencia
 FROM idempotencia_gold;
 
+DECLARE OR REPLACE VARIABLE previsoes_existentes INT;
+
+SET VAR previsoes_existentes = (
+  SELECT count(*) FROM information_schema.tables
+  WHERE table_schema = 'gold' AND table_name IN ('previsao_demanda', 'previsao_risco_ruptura')
+);
+
+DECLARE OR REPLACE VARIABLE sql_previsoes STRING;
+
+SET VAR sql_previsoes = CASE
+  WHEN previsoes_existentes = 2 THEN
+    'CREATE OR REPLACE TEMPORARY VIEW previsoes_gold AS
+     WITH ref AS (SELECT data_referencia FROM silver.parametros_execucao),
+     grain AS (
+       SELECT \'previsao_demanda\' AS tabela, count(*) AS linhas, count(DISTINCT struct(categoria_id, cd_id, semana_inicio)) AS chaves_distintas, count_if(categoria_id IS NULL OR cd_id IS NULL OR semana_inicio IS NULL) AS chaves_nulas FROM gold.previsao_demanda
+       UNION ALL SELECT \'previsao_risco_ruptura\', count(*), count(DISTINCT struct(produto_id, cd_id)), count_if(produto_id IS NULL OR cd_id IS NULL) FROM gold.previsao_risco_ruptura
+     ),
+     corte AS (
+       SELECT \'previsao_demanda\' AS tabela, count_if(t.data_referencia IS NULL OR t.data_referencia <> r.data_referencia) AS divergentes FROM gold.previsao_demanda t CROSS JOIN ref r
+       UNION ALL SELECT \'previsao_risco_ruptura\', count_if(t.data_referencia IS NULL OR t.data_referencia <> r.data_referencia) FROM gold.previsao_risco_ruptura t CROSS JOIN ref r
+     )
+     SELECT concat(\'grain: \', tabela) AS verificacao, CASE WHEN linhas = 0 THEN 1 ELSE (linhas - chaves_distintas) + chaves_nulas END AS problemas FROM grain
+     UNION ALL SELECT concat(\'corte: data_referencia de \', tabela, \' diferente de silver.parametros_execucao: rode o notebook de novo\'), divergentes FROM corte'
+  WHEN previsoes_existentes = 0 THEN
+    'CREATE OR REPLACE TEMPORARY VIEW previsoes_gold AS
+     SELECT \'previsões: previsao_demanda e previsao_risco_ruptura não existem neste catálogo (notebooks 20 e 21 não rodaram)\' AS verificacao,
+            CASE WHEN current_catalog() = \'estoque\' THEN 1 ELSE 0 END AS problemas'
+  ELSE
+    'CREATE OR REPLACE TEMPORARY VIEW previsoes_gold AS
+     SELECT \'previsões: só uma das tabelas previsao_demanda e previsao_risco_ruptura existe neste catálogo\' AS verificacao, 1 AS problemas'
+END;
+
+EXECUTE IMMEDIATE sql_previsoes;
+
 CREATE OR REPLACE TEMPORARY VIEW invariantes_gold AS
 WITH ref AS (
   SELECT data_referencia FROM silver.parametros_execucao
@@ -105,8 +139,6 @@ grain AS (
   UNION ALL SELECT 'perfil_evento_regional', count(*), count(DISTINCT struct(evento_codigo, categoria_id, cd_id, semana_relativa)), count_if(evento_codigo IS NULL OR categoria_id IS NULL OR cd_id IS NULL OR semana_relativa IS NULL) FROM gold.perfil_evento_regional
   UNION ALL SELECT 'serie_demanda_semanal', count(*), count(DISTINCT struct(categoria_id, cd_id, semana_inicio)), count_if(categoria_id IS NULL OR cd_id IS NULL OR semana_inicio IS NULL) FROM gold.serie_demanda_semanal
   UNION ALL SELECT 'risco_ruptura_historico', count(*), count(DISTINCT struct(produto_id, cd_id, data_foto)), count_if(produto_id IS NULL OR cd_id IS NULL OR data_foto IS NULL) FROM gold.risco_ruptura_historico
-  UNION ALL SELECT 'previsao_demanda', count(*), count(DISTINCT struct(categoria_id, cd_id, semana_inicio)), count_if(categoria_id IS NULL OR cd_id IS NULL OR semana_inicio IS NULL) FROM gold.previsao_demanda
-  UNION ALL SELECT 'previsao_risco_ruptura', count(*), count(DISTINCT struct(produto_id, cd_id)), count_if(produto_id IS NULL OR cd_id IS NULL) FROM gold.previsao_risco_ruptura
 ),
 categorias AS (
   SELECT DISTINCT categoria_id FROM gold.dim_produto
@@ -351,6 +383,8 @@ corte AS (
   UNION ALL SELECT 'saude_dados', count_if(t.data_referencia IS NULL OR t.data_referencia <> r.data_referencia) FROM gold.saude_dados t CROSS JOIN ref r
   UNION ALL SELECT 'analise_evento_regional', count_if(t.data_referencia IS NULL OR t.data_referencia <> r.data_referencia) FROM gold.analise_evento_regional t CROSS JOIN ref r
   UNION ALL SELECT 'perfil_evento_regional', count_if(t.data_referencia IS NULL OR t.data_referencia <> r.data_referencia) FROM gold.perfil_evento_regional t CROSS JOIN ref r
+  UNION ALL SELECT 'serie_demanda_semanal', count_if(t.data_referencia IS NULL OR t.data_referencia <> r.data_referencia) FROM gold.serie_demanda_semanal t CROSS JOIN ref r
+  UNION ALL SELECT 'risco_ruptura_historico', count_if(t.data_referencia IS NULL OR t.data_referencia <> r.data_referencia) FROM gold.risco_ruptura_historico t CROSS JOIN ref r
 )
 SELECT concat('grain: ', tabela) AS verificacao,
        CASE WHEN linhas = 0 THEN 1 ELSE (linhas - chaves_distintas) + chaves_nulas END AS problemas
@@ -360,6 +394,7 @@ UNION ALL SELECT concat('tabela da gold fora do teste de grain: ', t.table_name)
   WHERE t.table_schema = 'gold'
     AND NOT startswith(t.table_name, '__materialization_')
     AND NOT startswith(t.table_name, 'event_log_')
+    AND t.table_name NOT IN ('previsao_demanda', 'previsao_risco_ruptura')
     AND t.table_name NOT IN (SELECT tabela FROM grain)
 UNION ALL SELECT concat('integridade: ', relacao), orfaos FROM orfaos
 UNION ALL SELECT concat('reconciliação: ', verificacao), problemas FROM reconciliacao
@@ -377,7 +412,8 @@ UNION ALL SELECT 'LGPD: dim_cliente.vendedor fora do pseudônimo Usuário',
   count_if(vendedor IS NOT NULL AND NOT startswith(vendedor, 'Usuário ')) FROM gold.dim_cliente
 UNION ALL SELECT 'LGPD: dim_cliente.nome_exibicao de pessoa física fora do pseudônimo Cliente PF',
   count_if(tipo_pessoa = 'PF' AND NOT startswith(nome_exibicao, 'Cliente PF ')) FROM gold.dim_cliente
-UNION ALL SELECT concat('idempotencia: ', tabela), CASE WHEN igual_a_anterior THEN 0 ELSE 1 END FROM idempotencia_gold;
+UNION ALL SELECT concat('idempotencia: ', tabela), CASE WHEN igual_a_anterior THEN 0 ELSE 1 END FROM idempotencia_gold
+UNION ALL SELECT verificacao, problemas FROM previsoes_gold;
 
 SELECT * FROM invariantes_gold ORDER BY problemas = 0, verificacao;
 

@@ -15,6 +15,21 @@ SELECT CASE
        END AS snapshot
 FROM snapshot_aplica_gold;
 
+DECLARE OR REPLACE VARIABLE sql_contagem_previsoes STRING;
+
+SET VAR sql_contagem_previsoes = CASE
+  WHEN (SELECT count(*) FROM information_schema.tables
+        WHERE table_schema = 'gold' AND table_name IN ('previsao_demanda', 'previsao_risco_ruptura')) = 2 THEN
+    'CREATE OR REPLACE TEMPORARY VIEW contagem_previsoes AS
+     SELECT \'linhas: previsao_demanda\' AS verificacao, CAST(count(*) AS DECIMAL(18,2)) AS obtido FROM gold.previsao_demanda
+     UNION ALL SELECT \'linhas: previsao_risco_ruptura\', count(*) FROM gold.previsao_risco_ruptura'
+  ELSE
+    'CREATE OR REPLACE TEMPORARY VIEW contagem_previsoes AS
+     SELECT CAST(NULL AS STRING) AS verificacao, CAST(NULL AS DECIMAL(18,2)) AS obtido WHERE false'
+END;
+
+EXECUTE IMMEDIATE sql_contagem_previsoes;
+
 CREATE OR REPLACE TEMPORARY VIEW snapshot_gold AS
 WITH esperado(verificacao, esperado) AS (VALUES
   ('linhas: dim_produto', 678),
@@ -128,8 +143,7 @@ obtido AS (
   UNION ALL SELECT 'linhas: perfil_evento_regional', count(*) FROM gold.perfil_evento_regional
   UNION ALL SELECT 'linhas: serie_demanda_semanal', count(*) FROM gold.serie_demanda_semanal
   UNION ALL SELECT 'linhas: risco_ruptura_historico', count(*) FROM gold.risco_ruptura_historico
-  UNION ALL SELECT 'linhas: previsao_demanda', count(*) FROM gold.previsao_demanda
-  UNION ALL SELECT 'linhas: previsao_risco_ruptura', count(*) FROM gold.previsao_risco_ruptura
+  UNION ALL SELECT verificacao, obtido FROM contagem_previsoes
   UNION ALL SELECT 'saude_dados: falhas', count_if(status = 'falha') FROM gold.saude_dados
   UNION ALL SELECT 'saude_dados: atencao', count_if(status = 'atencao') FROM gold.saude_dados
   UNION ALL SELECT 'saude_dados: registrado', count_if(status = 'registrado') FROM gold.saude_dados
