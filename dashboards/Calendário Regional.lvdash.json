@@ -996,9 +996,9 @@
           },
           "position": {
             "x": 0,
-            "y": 4,
+            "y": 33,
             "width": 12,
-            "height": 8
+            "height": 6
           }
         },
         {
@@ -1082,7 +1082,8 @@
                 "text": {
                   "fields": [],
                   "lines": [
-                    "**Destaque:** observe qual categoria atinge o maior fator na semana 0 (pico do evento)."
+                    "**Destaque:** observe qual categoria atinge o maior fator na semana 0 (pico do evento).",
+                    "**Risco de ruptura:** cerca de **R$ 162 mil** em risco em 55 itens (18 críticos). **Carnes e Aves Congeladas** e **Farinhas e Derivados de Mandioca** concentram ~2/3 do valor exposto — priorize esses suprimentos antes do próximo evento."
                   ]
                 }
               }
@@ -1093,158 +1094,6 @@
             "y": 22,
             "width": 12,
             "height": 3
-          }
-        },
-        {
-          "widget": {
-            "name": "eventos_monitorados",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "18197cb6",
-                  "fields": [
-                    {
-                      "name": "nome",
-                      "expression": "`nome`"
-                    },
-                    {
-                      "name": "categoria",
-                      "expression": "`categoria`"
-                    },
-                    {
-                      "name": "status",
-                      "expression": "`status`"
-                    },
-                    {
-                      "name": "confianca_data",
-                      "expression": "`confianca_data`"
-                    },
-                    {
-                      "name": "aviso_status",
-                      "expression": "`aviso_status`"
-                    },
-                    {
-                      "name": "aviso_data",
-                      "expression": "`aviso_data`"
-                    }
-                  ],
-                  "disaggregated": true
-                }
-              }
-            ],
-            "spec": {
-              "frame": {
-                "showTitle": true,
-                "title": "Eventos locais monitorados"
-              },
-              "version": 2,
-              "widgetType": "table",
-              "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "nome"
-                  },
-                  {
-                    "fieldName": "categoria"
-                  },
-                  {
-                    "fieldName": "status"
-                  },
-                  {
-                    "fieldName": "confianca_data"
-                  },
-                  {
-                    "fieldName": "aviso_status"
-                  },
-                  {
-                    "fieldName": "aviso_data"
-                  }
-                ]
-              },
-              "data": {
-                "queryName": "main_query"
-              }
-            }
-          },
-          "position": {
-            "x": 0,
-            "y": 25,
-            "width": 6,
-            "height": 8
-          }
-        },
-        {
-          "widget": {
-            "name": "clientes_segmento",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "5c51a564",
-                  "fields": [
-                    {
-                      "name": "segmento",
-                      "expression": "`segmento`"
-                    },
-                    {
-                      "name": "sum(clientes_afetados)",
-                      "expression": "SUM(`clientes_afetados`)"
-                    },
-                    {
-                      "name": "sum(clientes_atendidos)",
-                      "expression": "SUM(`clientes_atendidos`)"
-                    },
-                    {
-                      "name": "sum(qtd_nao_atendida)",
-                      "expression": "SUM(`qtd_nao_atendida`)"
-                    }
-                  ],
-                  "disaggregated": false
-                }
-              }
-            ],
-            "spec": {
-              "frame": {
-                "showTitle": true,
-                "title": "Clientes afetados por segmento"
-              },
-              "version": 2,
-              "widgetType": "table",
-              "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "segmento"
-                  },
-                  {
-                    "fieldName": "sum(clientes_afetados)"
-                  },
-                  {
-                    "fieldName": "sum(clientes_atendidos)"
-                  },
-                  {
-                    "fieldName": "sum(qtd_nao_atendida)",
-                    "format": {
-                      "abbreviation": "none",
-                      "decimalPlaces": {
-                        "places": 0,
-                        "type": "max"
-                      },
-                      "type": "number-plain"
-                    }
-                  }
-                ]
-              },
-              "data": {
-                "queryName": "main_query"
-              }
-            }
-          },
-          "position": {
-            "x": 6,
-            "y": 25,
-            "width": 6,
-            "height": 8
           }
         },
         {
@@ -1372,6 +1221,333 @@
             "y": 12,
             "width": 6,
             "height": 10
+          }
+        },
+        {
+          "widget": {
+            "name": "risco_por_categoria",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "sum(valor_em_risco)",
+                      "expression": "SUM(`valor_em_risco`)"
+                    },
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Valor em risco por categoria"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(valor_em_risco)",
+                  "format": {
+                    "abbreviation": "compact",
+                    "currencyCode": "BRL",
+                    "decimalPlaces": {
+                      "places": 1,
+                      "type": "max"
+                    },
+                    "type": "number-currency"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "categoria",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 4,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "urgencia_risco",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "measure(count)",
+                      "expression": "MEASURE(`count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Itens por classe de risco"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "classe_risco",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(count)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 4,
+            "width": 4,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "top_produtos_risco",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "sum(valor_em_risco)",
+                      "expression": "SUM(`valor_em_risco`)"
+                    },
+                    {
+                      "name": "produto",
+                      "expression": "`produto`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Top 10 produtos em risco"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(valor_em_risco)",
+                  "format": {
+                    "abbreviation": "compact",
+                    "currencyCode": "BRL",
+                    "decimalPlaces": {
+                      "places": 1,
+                      "type": "max"
+                    },
+                    "type": "number-currency"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "produto",
+                  "scale": {
+                    "categorySize": {
+                      "number": 10,
+                      "type": "number-of-categories"
+                    },
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "classe_risco",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 4,
+            "width": 4,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "eventos_status",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "18197cb6",
+                  "fields": [
+                    {
+                      "name": "status",
+                      "expression": "`status`"
+                    },
+                    {
+                      "name": "countdistinct(evento_codigo)",
+                      "expression": "COUNT(DISTINCT `evento_codigo`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Eventos monitorados por status"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "status",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "countdistinct(evento_codigo)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 25,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "clientes_segmento_grafico",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5c51a564",
+                  "fields": [
+                    {
+                      "name": "segmento",
+                      "expression": "`segmento`"
+                    },
+                    {
+                      "name": "sum(clientes_afetados)",
+                      "expression": "SUM(`clientes_afetados`)"
+                    },
+                    {
+                      "name": "sum(clientes_atendidos)",
+                      "expression": "SUM(`clientes_atendidos`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Clientes afetados vs. atendidos por segmento"
+              },
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "segmento",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fields": [
+                    {
+                      "fieldName": "sum(clientes_afetados)"
+                    },
+                    {
+                      "fieldName": "sum(clientes_atendidos)"
+                    }
+                  ],
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 25,
+            "width": 6,
+            "height": 8
           }
         }
       ],
@@ -1782,9 +1958,9 @@
           },
           "position": {
             "x": 0,
-            "y": 4,
+            "y": 33,
             "width": 12,
-            "height": 8
+            "height": 6
           }
         },
         {
@@ -1948,7 +2124,8 @@
                 "text": {
                   "fields": [],
                   "lines": [
-                    "**Destaque:** observe qual categoria atinge o maior fator na semana 0 (pico do evento)."
+                    "**Destaque:** observe qual categoria atinge o maior fator na semana 0 (pico do evento).",
+                    "**Risco de ruptura:** cerca de **R$ 53 mil** em risco em 34 itens — **24 deles críticos**. Farinhas e Derivados de Mandioca lidera (~R$ 22 mil), seguida de Bazar e Temperos Regionais."
                   ]
                 }
               }
@@ -1963,7 +2140,210 @@
         },
         {
           "widget": {
-            "name": "eventos_monitorados",
+            "name": "risco_por_categoria",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "sum(valor_em_risco)",
+                      "expression": "SUM(`valor_em_risco`)"
+                    },
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Valor em risco por categoria"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(valor_em_risco)",
+                  "format": {
+                    "abbreviation": "compact",
+                    "currencyCode": "BRL",
+                    "decimalPlaces": {
+                      "places": 1,
+                      "type": "max"
+                    },
+                    "type": "number-currency"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "categoria",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 4,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "urgencia_risco",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "measure(count)",
+                      "expression": "MEASURE(`count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Itens por classe de risco"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "classe_risco",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(count)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 4,
+            "width": 4,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "top_produtos_risco",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "sum(valor_em_risco)",
+                      "expression": "SUM(`valor_em_risco`)"
+                    },
+                    {
+                      "name": "produto",
+                      "expression": "`produto`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Top 10 produtos em risco"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(valor_em_risco)",
+                  "format": {
+                    "abbreviation": "compact",
+                    "currencyCode": "BRL",
+                    "decimalPlaces": {
+                      "places": 1,
+                      "type": "max"
+                    },
+                    "type": "number-currency"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "produto",
+                  "scale": {
+                    "categorySize": {
+                      "number": 10,
+                      "type": "number-of-categories"
+                    },
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "classe_risco",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 4,
+            "width": 4,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "eventos_status",
             "queries": [
               {
                 "name": "main_query",
@@ -1971,73 +2351,38 @@
                   "datasetName": "18197cb6",
                   "fields": [
                     {
-                      "name": "nome",
-                      "expression": "`nome`"
-                    },
-                    {
-                      "name": "categoria",
-                      "expression": "`categoria`"
-                    },
-                    {
                       "name": "status",
                       "expression": "`status`"
                     },
                     {
-                      "name": "confianca_data",
-                      "expression": "`confianca_data`"
-                    },
-                    {
-                      "name": "aviso_status",
-                      "expression": "`aviso_status`"
-                    },
-                    {
-                      "name": "aviso_data",
-                      "expression": "`aviso_data`"
+                      "name": "countdistinct(evento_codigo)",
+                      "expression": "COUNT(DISTINCT `evento_codigo`)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
             "spec": {
               "frame": {
-                "showDescription": true,
                 "showTitle": true,
-                "title": "Eventos locais monitorados",
-                "description": "Evento monitorado de referência da página: Expofac."
+                "title": "Eventos monitorados por status"
               },
-              "version": 2,
-              "widgetType": "table",
+              "version": 3,
+              "widgetType": "bar",
               "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "nome",
-                    "format": {
-                      "mappings": [
-                        {
-                          "alias": "★ Expofac — evento de referência",
-                          "value": "Expofac"
-                        }
-                      ],
-                      "type": "alias"
-                    }
-                  },
-                  {
-                    "fieldName": "categoria"
-                  },
-                  {
-                    "fieldName": "status"
-                  },
-                  {
-                    "fieldName": "confianca_data"
-                  },
-                  {
-                    "fieldName": "aviso_status"
-                  },
-                  {
-                    "fieldName": "aviso_data"
+                "x": {
+                  "fieldName": "status",
+                  "scale": {
+                    "type": "categorical"
                   }
-                ]
+                },
+                "y": {
+                  "fieldName": "countdistinct(evento_codigo)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
               },
               "data": {
                 "queryName": "main_query"
@@ -2053,7 +2398,7 @@
         },
         {
           "widget": {
-            "name": "clientes_segmento",
+            "name": "clientes_segmento_grafico",
             "queries": [
               {
                 "name": "main_query",
@@ -2071,10 +2416,6 @@
                     {
                       "name": "sum(clientes_atendidos)",
                       "expression": "SUM(`clientes_atendidos`)"
-                    },
-                    {
-                      "name": "sum(qtd_nao_atendida)",
-                      "expression": "SUM(`qtd_nao_atendida`)"
                     }
                   ],
                   "disaggregated": false
@@ -2084,33 +2425,33 @@
             "spec": {
               "frame": {
                 "showTitle": true,
-                "title": "Clientes afetados por segmento"
+                "title": "Clientes afetados vs. atendidos por segmento"
               },
-              "version": 2,
-              "widgetType": "table",
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
               "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "segmento"
-                  },
-                  {
-                    "fieldName": "sum(clientes_afetados)"
-                  },
-                  {
-                    "fieldName": "sum(clientes_atendidos)"
-                  },
-                  {
-                    "fieldName": "sum(qtd_nao_atendida)",
-                    "format": {
-                      "abbreviation": "none",
-                      "decimalPlaces": {
-                        "places": 0,
-                        "type": "max"
-                      },
-                      "type": "number-plain"
-                    }
+                "x": {
+                  "fieldName": "segmento",
+                  "scale": {
+                    "type": "categorical"
                   }
-                ]
+                },
+                "y": {
+                  "fields": [
+                    {
+                      "fieldName": "sum(clientes_afetados)"
+                    },
+                    {
+                      "fieldName": "sum(clientes_atendidos)"
+                    }
+                  ],
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
               },
               "data": {
                 "queryName": "main_query"
@@ -2532,9 +2873,9 @@
           },
           "position": {
             "x": 0,
-            "y": 4,
+            "y": 33,
             "width": 12,
-            "height": 8
+            "height": 6
           }
         },
         {
@@ -2698,7 +3039,8 @@
                 "text": {
                   "fields": [],
                   "lines": [
-                    "**Destaque:** o mix de Marabá é puxado pelas categorias **Alcoólicas** e **Carnes e Aves Congeladas**, as mais sensíveis aos eventos no CD (ver Curva do pico)."
+                    "**Destaque:** o mix de Marabá é puxado pelas categorias **Alcoólicas** e **Carnes e Aves Congeladas**, as mais sensíveis aos eventos no CD (ver Curva do pico).",
+                    "**Risco de ruptura:** cerca de **R$ 36 mil** em risco, com **Bazar e Descartáveis** concentrando ~2/3 do valor exposto — 12 itens críticos e 12 de risco alto, empatados na urgência."
                   ]
                 }
               }
@@ -2713,7 +3055,210 @@
         },
         {
           "widget": {
-            "name": "eventos_monitorados",
+            "name": "risco_por_categoria",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "sum(valor_em_risco)",
+                      "expression": "SUM(`valor_em_risco`)"
+                    },
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Valor em risco por categoria"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(valor_em_risco)",
+                  "format": {
+                    "abbreviation": "compact",
+                    "currencyCode": "BRL",
+                    "decimalPlaces": {
+                      "places": 1,
+                      "type": "max"
+                    },
+                    "type": "number-currency"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "categoria",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 4,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "urgencia_risco",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "measure(count)",
+                      "expression": "MEASURE(`count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Itens por classe de risco"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "classe_risco",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(count)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 4,
+            "width": 4,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "top_produtos_risco",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "sum(valor_em_risco)",
+                      "expression": "SUM(`valor_em_risco`)"
+                    },
+                    {
+                      "name": "produto",
+                      "expression": "`produto`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Top 10 produtos em risco"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(valor_em_risco)",
+                  "format": {
+                    "abbreviation": "compact",
+                    "currencyCode": "BRL",
+                    "decimalPlaces": {
+                      "places": 1,
+                      "type": "max"
+                    },
+                    "type": "number-currency"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "produto",
+                  "scale": {
+                    "categorySize": {
+                      "number": 10,
+                      "type": "number-of-categories"
+                    },
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "classe_risco",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 4,
+            "width": 4,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "eventos_status",
             "queries": [
               {
                 "name": "main_query",
@@ -2721,76 +3266,38 @@
                   "datasetName": "18197cb6",
                   "fields": [
                     {
-                      "name": "nome",
-                      "expression": "`nome`"
-                    },
-                    {
-                      "name": "categoria",
-                      "expression": "`categoria`"
-                    },
-                    {
                       "name": "status",
                       "expression": "`status`"
                     },
                     {
-                      "name": "confianca_data",
-                      "expression": "`confianca_data`"
-                    },
-                    {
-                      "name": "aviso_status",
-                      "expression": "`aviso_status`"
-                    },
-                    {
-                      "name": "aviso_data",
-                      "expression": "`aviso_data`"
+                      "name": "countdistinct(evento_codigo)",
+                      "expression": "COUNT(DISTINCT `evento_codigo`)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
             "spec": {
               "frame": {
-                "showDescription": true,
                 "showTitle": true,
-                "title": {
-                  "value": "Eventos locais monitorados",
-                  "fields": []
-                },
-                "description": "Expoama: avaliado pela equipe como efeito estatístico não confirmado (amostra pequena) — ver docs/DECISOES.md, embora o status salvo seja efeito\\_confirmado."
+                "title": "Eventos monitorados por status"
               },
-              "version": 2,
-              "widgetType": "table",
+              "version": 3,
+              "widgetType": "bar",
               "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "nome",
-                    "format": {
-                      "mappings": [
-                        {
-                          "alias": "★ Expoama — Avaliado pela equipe como efeito estatístico não confirmado (amostra pequena) — ver docs/DECISOES.md",
-                          "value": "Expoama"
-                        }
-                      ],
-                      "type": "alias"
-                    }
-                  },
-                  {
-                    "fieldName": "categoria"
-                  },
-                  {
-                    "fieldName": "status"
-                  },
-                  {
-                    "fieldName": "confianca_data"
-                  },
-                  {
-                    "fieldName": "aviso_status"
-                  },
-                  {
-                    "fieldName": "aviso_data"
+                "x": {
+                  "fieldName": "status",
+                  "scale": {
+                    "type": "categorical"
                   }
-                ]
+                },
+                "y": {
+                  "fieldName": "countdistinct(evento_codigo)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
               },
               "data": {
                 "queryName": "main_query"
@@ -2806,7 +3313,7 @@
         },
         {
           "widget": {
-            "name": "clientes_segmento",
+            "name": "clientes_segmento_grafico",
             "queries": [
               {
                 "name": "main_query",
@@ -2824,10 +3331,6 @@
                     {
                       "name": "sum(clientes_atendidos)",
                       "expression": "SUM(`clientes_atendidos`)"
-                    },
-                    {
-                      "name": "sum(qtd_nao_atendida)",
-                      "expression": "SUM(`qtd_nao_atendida`)"
                     }
                   ],
                   "disaggregated": false
@@ -2837,33 +3340,33 @@
             "spec": {
               "frame": {
                 "showTitle": true,
-                "title": "Clientes afetados por segmento"
+                "title": "Clientes afetados vs. atendidos por segmento"
               },
-              "version": 2,
-              "widgetType": "table",
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
               "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "segmento"
-                  },
-                  {
-                    "fieldName": "sum(clientes_afetados)"
-                  },
-                  {
-                    "fieldName": "sum(clientes_atendidos)"
-                  },
-                  {
-                    "fieldName": "sum(qtd_nao_atendida)",
-                    "format": {
-                      "abbreviation": "none",
-                      "decimalPlaces": {
-                        "places": 0,
-                        "type": "max"
-                      },
-                      "type": "number-plain"
-                    }
+                "x": {
+                  "fieldName": "segmento",
+                  "scale": {
+                    "type": "categorical"
                   }
-                ]
+                },
+                "y": {
+                  "fields": [
+                    {
+                      "fieldName": "sum(clientes_afetados)"
+                    },
+                    {
+                      "fieldName": "sum(clientes_atendidos)"
+                    }
+                  ],
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
               },
               "data": {
                 "queryName": "main_query"
@@ -3285,9 +3788,9 @@
           },
           "position": {
             "x": 0,
-            "y": 4,
+            "y": 33,
             "width": 12,
-            "height": 8
+            "height": 6
           }
         },
         {
@@ -3451,7 +3954,8 @@
                 "text": {
                   "fields": [],
                   "lines": [
-                    "**Destaque:** a categoria **Pescados Congelados** tem peso relevante no mix de receita de Santarém, refletindo a vocação pesqueira da região (ver Curva do pico)."
+                    "**Destaque:** a categoria **Pescados Congelados** tem peso relevante no mix de receita de Santarém, refletindo a vocação pesqueira da região (ver Curva do pico).",
+                    "**Risco de ruptura:** cerca de **R$ 17 mil** em risco em 11 itens, **9 deles críticos** — Bazar e Descartáveis e Temperos Regionais lideram o valor exposto."
                   ]
                 }
               }
@@ -3466,7 +3970,210 @@
         },
         {
           "widget": {
-            "name": "eventos_monitorados",
+            "name": "risco_por_categoria",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "sum(valor_em_risco)",
+                      "expression": "SUM(`valor_em_risco`)"
+                    },
+                    {
+                      "name": "categoria",
+                      "expression": "`categoria`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Valor em risco por categoria"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(valor_em_risco)",
+                  "format": {
+                    "abbreviation": "compact",
+                    "currencyCode": "BRL",
+                    "decimalPlaces": {
+                      "places": 1,
+                      "type": "max"
+                    },
+                    "type": "number-currency"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "categoria",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 4,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "urgencia_risco",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "measure(count)",
+                      "expression": "MEASURE(`count`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Itens por classe de risco"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "classe_risco",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "measure(count)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 4,
+            "width": 4,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "top_produtos_risco",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "5e270068",
+                  "fields": [
+                    {
+                      "name": "classe_risco",
+                      "expression": "`classe_risco`"
+                    },
+                    {
+                      "name": "sum(valor_em_risco)",
+                      "expression": "SUM(`valor_em_risco`)"
+                    },
+                    {
+                      "name": "produto",
+                      "expression": "`produto`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "title": "Top 10 produtos em risco"
+              },
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(valor_em_risco)",
+                  "format": {
+                    "abbreviation": "compact",
+                    "currencyCode": "BRL",
+                    "decimalPlaces": {
+                      "places": 1,
+                      "type": "max"
+                    },
+                    "type": "number-currency"
+                  },
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "produto",
+                  "scale": {
+                    "categorySize": {
+                      "number": 10,
+                      "type": "number-of-categories"
+                    },
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "classe_risco",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 4,
+            "width": 4,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "eventos_status",
             "queries": [
               {
                 "name": "main_query",
@@ -3474,80 +4181,38 @@
                   "datasetName": "18197cb6",
                   "fields": [
                     {
-                      "name": "nome",
-                      "expression": "`nome`"
-                    },
-                    {
-                      "name": "categoria",
-                      "expression": "`categoria`"
-                    },
-                    {
                       "name": "status",
                       "expression": "`status`"
                     },
                     {
-                      "name": "confianca_data",
-                      "expression": "`confianca_data`"
-                    },
-                    {
-                      "name": "aviso_status",
-                      "expression": "`aviso_status`"
-                    },
-                    {
-                      "name": "aviso_data",
-                      "expression": "`aviso_data`"
+                      "name": "countdistinct(evento_codigo)",
+                      "expression": "COUNT(DISTINCT `evento_codigo`)"
                     }
                   ],
-                  "disaggregated": true
+                  "disaggregated": false
                 }
               }
             ],
             "spec": {
               "frame": {
                 "showTitle": true,
-                "showDescription": true,
-                "title": {
-                  "value": "Eventos locais monitorados",
-                  "fields": []
-                },
-                "description": "Eventos locais de referência: Sairé e Círio de Santarém. A edição de 2026 do Círio de Santarém (29/11) consta como \"data a confirmar\" no calendário de próximos eventos."
+                "title": "Eventos monitorados por status"
               },
-              "version": 2,
-              "widgetType": "table",
+              "version": 3,
+              "widgetType": "bar",
               "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "nome",
-                    "format": {
-                      "mappings": [
-                        {
-                          "alias": "★ Sairé",
-                          "value": "Sairé"
-                        },
-                        {
-                          "alias": "★ Círio de Santarém",
-                          "value": "Círio de Santarém"
-                        }
-                      ],
-                      "type": "alias"
-                    }
-                  },
-                  {
-                    "fieldName": "categoria"
-                  },
-                  {
-                    "fieldName": "status"
-                  },
-                  {
-                    "fieldName": "confianca_data"
-                  },
-                  {
-                    "fieldName": "aviso_status"
-                  },
-                  {
-                    "fieldName": "aviso_data"
+                "x": {
+                  "fieldName": "status",
+                  "scale": {
+                    "type": "categorical"
                   }
-                ]
+                },
+                "y": {
+                  "fieldName": "countdistinct(evento_codigo)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
               },
               "data": {
                 "queryName": "main_query"
@@ -3563,7 +4228,7 @@
         },
         {
           "widget": {
-            "name": "clientes_segmento",
+            "name": "clientes_segmento_grafico",
             "queries": [
               {
                 "name": "main_query",
@@ -3581,10 +4246,6 @@
                     {
                       "name": "sum(clientes_atendidos)",
                       "expression": "SUM(`clientes_atendidos`)"
-                    },
-                    {
-                      "name": "sum(qtd_nao_atendida)",
-                      "expression": "SUM(`qtd_nao_atendida`)"
                     }
                   ],
                   "disaggregated": false
@@ -3594,33 +4255,33 @@
             "spec": {
               "frame": {
                 "showTitle": true,
-                "title": "Clientes afetados por segmento"
+                "title": "Clientes afetados vs. atendidos por segmento"
               },
-              "version": 2,
-              "widgetType": "table",
+              "version": 3,
+              "mark": {
+                "layout": "group"
+              },
+              "widgetType": "bar",
               "encodings": {
-                "columns": [
-                  {
-                    "fieldName": "segmento"
-                  },
-                  {
-                    "fieldName": "sum(clientes_afetados)"
-                  },
-                  {
-                    "fieldName": "sum(clientes_atendidos)"
-                  },
-                  {
-                    "fieldName": "sum(qtd_nao_atendida)",
-                    "format": {
-                      "abbreviation": "none",
-                      "decimalPlaces": {
-                        "places": 0,
-                        "type": "max"
-                      },
-                      "type": "number-plain"
-                    }
+                "x": {
+                  "fieldName": "segmento",
+                  "scale": {
+                    "type": "categorical"
                   }
-                ]
+                },
+                "y": {
+                  "fields": [
+                    {
+                      "fieldName": "sum(clientes_afetados)"
+                    },
+                    {
+                      "fieldName": "sum(clientes_atendidos)"
+                    }
+                  ],
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
               },
               "data": {
                 "queryName": "main_query"
