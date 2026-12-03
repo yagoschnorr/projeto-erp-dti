@@ -8,13 +8,17 @@ Cada entrega é uma pasta no volume `erp_raw` do catálogo, em que a data é a *
 
 ```text
 /Volumes/<catálogo>/bronze/erp_raw/
-├── recebidos/<data_corte>/*.zip              zips como chegaram (entrada do notebook 00_receber_entrega)
+├── recebidos/<data_corte>/
+│   ├── *.zip                                 zips como chegaram (entrada do notebook 00_receber_entrega)
+│   └── entrega.json                          tipo da entrega, para o recebimento automático
 └── extracao=<data_corte>/
     ├── manifesto.json
     └── desafio_estoque/<módulo>/<tabela>/*.parquet
 ```
 
 - `<data_corte>` no formato `AAAA-MM-DD`.
+- `recebidos/` é só a caixa de entrada: a pipeline não lê essa pasta. Quem a envia cria `recebidos/<data_corte>/` e coloca nela os zips e o `entrega.json`. A pasta `extracao=<data_corte>/` e o `manifesto.json` são gravados pelo `00_receber_entrega`, nunca à mão.
+- Os zips trazem a estrutura `desafio_estoque/<módulo>/<tabela>/*.parquet`: o notebook só descompacta, sem reorganizar.
 - Um ou mais arquivos `.parquet` por tabela, com as colunas do contrato da bronze (`pipelines/projeto-erp-dti-medalhao/utilities/contratos_bronze.py`). Coluna fora do contrato vai para `_rescued_data` e acende a expectation `schema_conforme`.
 - Módulos e tabelas: os 21 da extração inicial (`docs/DICIONARIO_DE_DADOS.md`). Uma tabela fica isolada na própria pasta; a bronze só lê arquivos de `<módulo>/<tabela>/`.
 
@@ -35,6 +39,23 @@ Toda entrega tem um `manifesto.json` na raiz da pasta `extracao=<data_corte>/`:
 - O nome do arquivo não começa com `_` nem `.`: o Spark ignora esses arquivos.
 - Entrega sem manifesto falha a pipeline (checagem `ops.dq_extracao_com_manifesto`).
 
+## Bilhete da entrega (`entrega.json`)
+
+O tipo da entrega não está nos zips nem no nome da pasta. Quem envia informa o tipo num `entrega.json` na mesma pasta dos zips, `recebidos/<data_corte>/`:
+
+```json
+{"tipo": "incremental", "observacao": "Extração de dezembro"}
+```
+
+| Campo | Obrigatório | Valores |
+| --- | --- | --- |
+| `tipo` | sim | `completa` ou `incremental` |
+| `observacao` | não | texto livre; vai para o `observacao` do manifesto |
+
+- O `entrega.json` não é o manifesto: ele só leva o tipo e a observação até o `00_receber_entrega`, que grava o `manifesto.json` em `extracao=<data_corte>/` com a `data_corte` tirada do nome da pasta.
+- Só o recebimento automático usa o `entrega.json`. Quem roda o `00_receber_entrega` à mão informa o tipo e a observação nos campos do notebook, e o arquivo é ignorado.
+- Sem `entrega.json`, ou com `tipo` fora dos dois valores, o recebimento automático para com uma mensagem que diz o que falta, e a pipeline não roda.
+
 ## Tipos de entrega
 
 | Tipo | O que traz | Como a silver lê |
@@ -48,7 +69,8 @@ Tabelas de estado (`stock_quant`) usam só a extração mais recente que as cont
 
 1. Uma entrega nunca é editada depois de recebida. Correção = nova entrega, com data de corte igual ou posterior.
 2. A data de referência das métricas (o "hoje") é a data de corte da entrega mais recente (`projeto_erp.data_referencia = auto`).
-3. Para receber uma entrega: copiar os zips para `recebidos/<data_corte>/` e rodar o notebook `notebooks/00_receber_entrega` com `data_corte` e `tipo`. Ele descompacta, grava o manifesto e confere que cada tabela tem pelo menos um parquet.
+3. Para receber uma entrega: criar `recebidos/<data_corte>/` e copiar para ela os zips e o `entrega.json`. O job `projeto-erp-dti-entrega` dispara com a chegada dos arquivos, 15 minutos depois do último. O notebook `notebooks/01_receber_pendentes` procura as pastas de `recebidos/` que ainda não têm manifesto e roda o `00_receber_entrega` para cada uma, da mais antiga para a mais nova. O 00 descompacta, confere que cada tabela tem pelo menos um parquet e grava o manifesto. Depois, o job roda a pipeline, os notebooks 20 e 21 e os testes `sql/91` e `sql/93`.
+4. Sem o job, o recebimento é manual: rodar o `00_receber_entrega` com `data_corte` e `tipo`, depois a pipeline (**Run pipeline**), os notebooks 20 e 21 e os testes.
 
 ## Prova: entrega incremental com clientes de outros estados
 
